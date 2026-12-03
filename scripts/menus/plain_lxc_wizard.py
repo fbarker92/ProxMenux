@@ -634,6 +634,15 @@ def password_fields(ui):
         ui.message(2, ui.t(N_("Use 5 to 256 characters and enter the same password twice.")))
 
 
+def bridge_label(name, bridge):
+    """A bridge by name; an SDN VNet also by its tag, zone and alias."""
+    if bridge.get("type") != "vnet":
+        return name
+    parts = [name] + ([f"tag {bridge['tag']}"] if "tag" in bridge else [])
+    parts.append(f"SDN {bridge['zone']}" if "zone" in bridge else "SDN")
+    return " · ".join(parts + ([bridge["alias"]] if "alias" in bridge else []))
+
+
 def vlan_label(name, vlan):
     return f"{name} · VLAN {vlan['vlan_id']} · {vlan['bridge']}"
 
@@ -656,7 +665,7 @@ def network_fields(ui, context, current=None, dns=None):
     # A VLAN interface stands for its bridge and tag: the container's NIC is
     # still created as bridge=…,tag=… exactly as with a typed VLAN tag.
     choices = NamedChoices([("none", ui.t(N_("No network interface")))] + [
-        ("bridge:" + key, key) for key in sorted(bridges)
+        ("bridge:" + key, bridge_label(key, bridges[key])) for key in sorted(bridges)
     ] + [("vlan:" + key, vlan_label(key, vlans[key])) for key in sorted(vlans)])
     choice = ui.choose(4, N_("Choose the container network"), choices, default=network_default(current, vlans))
     if choice == "none":

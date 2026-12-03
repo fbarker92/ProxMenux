@@ -63,7 +63,8 @@ type Context = {
   catalog_state: "available" | "empty" | "unavailable"
   template_storages: string[]
   storages: string[]
-  bridges: Record<string, { vlan_supported: boolean }>
+  // SDN VNets are listed as bridges with type "vnet": the VNet applies its own tag.
+  bridges: Record<string, { vlan_supported: boolean; type?: string; zone?: string; tag?: number; alias?: string }>
   // Host VLAN interfaces: each stands for its bridge, with the tag when tagged.
   vlans?: Record<string, { vlan_id: number; bridge: string; tagged: boolean }>
   limits: { cores: number; ram_mib: number }
@@ -953,7 +954,9 @@ function PlainLxcWizard({ ref, onCreated, onEditing, onOpenTerminal }: {
               ? { bridge: selected.bridge, vlan: selected.tagged ? String(selected.vlan_id) : "", vlanInterface: value.slice(VLAN.length) }
               : { bridge: value, vlan: "", vlanInterface: "" })
           }} label={t("bridge")} empty={t("noNetwork")} options={[
-            ...Object.keys(context.bridges).map(bridge => ({ value: bridge })),
+            ...Object.entries(context.bridges).map(([bridge, info]) => ({ value: bridge, label: info.type === "vnet"
+              ? [bridge, info.tag && `tag ${info.tag}`, info.zone ? `SDN ${info.zone}` : "SDN", info.alias].filter(Boolean).join(" · ")
+              : bridge })),
             ...Object.entries(vlans).sort(([a], [b]) => a.localeCompare(b)).map(([name, vlan]) =>
               ({ value: VLAN + name, label: `${name} · VLAN ${vlan.vlan_id} · ${vlan.bridge}` })),
           ]} />)}

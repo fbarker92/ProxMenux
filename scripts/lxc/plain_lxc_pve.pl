@@ -246,6 +246,26 @@ sub bridge_vlans {
     return \%bridges;
 }
 
+sub sdn_vnets {
+    # The SDN VNets this node runs, as the Proxmox bridge selector lists them
+    # (type any_bridge): each is a bridge a guest NIC joins, and the VNet
+    # carries its own tag. Zone, tag and alias come from the applied SDN
+    # configuration. Without SDN, or if either read fails, nothing changes.
+    my ($prefix) = @_;
+    my $rows = eval { handle('GET', "$prefix/network", { type => 'any_bridge' }) };
+    return [] unless ref($rows) eq 'ARRAY';
+    my @vnets = grep { ref($_) eq 'HASH' && ($_->{type} // '') eq 'vnet' } @$rows;
+    return [] unless @vnets;
+    my $config = eval { handle('GET', '/cluster/sdn/vnets', { running => 1 }) };
+    my %details = map { (ref($_) eq 'HASH' && defined($_->{vnet})) ? ($_->{vnet} => $_) : () }
+        (ref($config) eq 'ARRAY' ? @$config : ());
+    for my $vnet (@vnets) {
+        my $detail = $details{$vnet->{iface} // ''} or next;
+        $vnet->{$_} = $detail->{$_} for grep { defined($detail->{$_}) && !ref($detail->{$_}) } qw(zone tag alias);
+    }
+    return \@vnets;
+}
+
 sub inventory {
     my ($node, $params) = @_;
     my $vmid = $params->{vmid};
@@ -261,6 +281,7 @@ sub inventory {
     my $data = {
         status => $status, catalog => $catalog, storages => $storages, network => $network,
         bridge_vlans => $has_linux_bridge ? bridge_vlans() : {},
+        sdn_vnets => sdn_vnets($prefix),
     };
     require PVE::LXC::Config;
     my $properties = PVE::LXC::Config->json_config_properties({});

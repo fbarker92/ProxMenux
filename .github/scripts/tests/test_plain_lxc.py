@@ -73,6 +73,7 @@ class FakePVE(Proxmox):
         ]
         self.network = [{"type": "bridge", "iface": "vmbr0", "active": 1, "bridge_vlan_aware": 1}]
         self.bridge_vlans = {"vmbr0": True}
+        self.sdn_vnets = []
         self.guests = []
         self.config = {}
         self.tasks = {}
@@ -127,7 +128,7 @@ class FakePVE(Proxmox):
                 storages[0]["templates"] = [{"volid": VOLUME, "size": self.file.stat().st_size}] if self.present else []
                 data = {"status": self.get(BASE + "/status", {}), "network": self.network,
                         'capabilities':self.capabilities,
-                        "storages": storages, "bridge_vlans": self.bridge_vlans,
+                        "storages": storages, "bridge_vlans": self.bridge_vlans, "sdn_vnets": self.sdn_vnets,
                         "catalog": None if self.catalog_error else self.get(BASE + "/aplinfo", {})}
                 if "vmid" in request["params"]:
                     data.update(guests=self.guests, nextid=None if self.nextid_error else request["params"]["vmid"])
@@ -563,6 +564,38 @@ class EngineTests(unittest.TestCase):
         self.api.bridge_vlans["vmbr0"] = False
         self.assertEqual(list(self.call("context")["vlans"]), ["eno1.20"])
         self.assertEqual(self.api.writes, [])
+
+    def test_sdn_vnets_are_bridges_that_carry_their_own_tag(self):
+        self.api.sdn_vnets = [
+            {"iface": "SERVER", "type": "vnet", "active": "1", "vlanaware": 0, "zone": "vlanzone", "tag": 20,
+             "alias": "Servers"},
+            {"iface": "lab", "type": "vnet", "active": "1", "vlanaware": 1, "zone": "vlanzone", "tag": "30"},
+            {"iface": "plain", "type": "vnet"},
+            # A VNet never replaces a host bridge; malformed rows are skipped.
+            {"iface": "vmbr0", "type": "vnet", "active": "1"},
+            {"iface": "down", "type": "vnet", "active": "0"},
+            {"iface": "bad name", "type": "vnet", "active": "1"},
+            {"iface": "notvnet", "type": "bridge", "active": "1"},
+            "garbage",
+        ]
+        bridges = self.call("context")["bridges"]
+        self.assertEqual(bridges["SERVER"], {"id": "SERVER", "type": "vnet", "vlan_supported": False,
+                                             "zone": "vlanzone", "tag": 20, "alias": "Servers"})
+        self.assertEqual(bridges["lab"], {"id": "lab", "type": "vnet", "vlan_supported": True, "zone": "vlanzone", "tag": 30})
+        self.assertEqual(bridges["plain"], {"id": "plain", "type": "vnet", "vlan_supported": False})
+        self.assertEqual(bridges["vmbr0"]["type"], "bridge")
+        self.assertEqual(sorted(bridges), ["SERVER", "lab", "plain", "vmbr0"])
+        server = {"bridge": "SERVER", "ipv4": {"mode": "dhcp"}}
+        self.assertEqual(self.call("plan", spec={**self.spec, "network": server})["plan"]["resources"]["bridge"]["id"], "SERVER")
+        # The VNet sets the tag; a guest tag is only for a VLAN-aware VNet.
+        self.assert_rejected("bridge_unavailable", "plan", spec={**self.spec, "network": {**server, "vlan_tag": 20}})
+        self.call("plan", spec={**self.spec, "network": {"bridge": "lab", "vlan_tag": 5}})
+        result = self.call("create", **self.create_body(network=server))
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(self.api.writes[0][1]["net0"], "name=eth0,type=veth,bridge=SERVER,ip=dhcp")
+        # Without SDN data the host bridges are unchanged.
+        self.api.sdn_vnets = None
+        self.assertEqual(list(self.call("context")["bridges"]), ["vmbr0"])
 
     def test_collision_after_confirmation_and_plan_change_prevent_write(self):
         payload = self.create_body()
@@ -1554,6 +1587,13 @@ class ReviewEditingTests(unittest.TestCase):
         # A tag without a matching VLAN interface keeps the bridge row.
         wizard.network_fields(ui, context, {"bridge": "vmbr0", "vlan_tag": 31})
         self.assertEqual(ui.default, "bridge:vmbr0")
+        # SDN VNets are named by tag, zone and alias.
+        vnets = {**context, "bridges": {**context["bridges"],
+                 "SERVER": {"type": "vnet", "vlan_supported": False, "zone": "vlanzone", "tag": 20, "alias": "Servers"},
+                 "plain": {"type": "vnet", "vlan_supported": False}}}
+        wizard.network_fields(ui, vnets)
+        self.assertEqual(dict(ui.choices)["bridge:SERVER"], "SERVER · tag 20 · SDN vlanzone · Servers")
+        self.assertEqual(dict(ui.choices)["bridge:plain"], "plain · SDN")
         # Contexts from before VLAN interfaces were listed still work.
         wizard.network_fields(ui, {"bridges": context["bridges"]})
         self.assertEqual(ui.default, "none")
@@ -1896,7 +1936,12 @@ sub MockAPI::handle {
         return {description => $ENV{TEST_MARKER}} if $path eq '/nodes/pve-test/lxc/240/config';
         return {cpuinfo => {cpus => 2}} if $path eq '/nodes/pve-test/status';
         return [] if $path eq '/nodes/pve-test/aplinfo';
+        return [{type => 'bridge', active => 1, iface => 'vmbr0'}, {type => 'vnet', active => '1', iface => 'SERVER', vlanaware => 0},
+                {type => 'vnet', active => '1', iface => 'lab', vlanaware => 1}]
+            if $path eq '/nodes/pve-test/network' && ($params->{type} // '') eq 'any_bridge';
         return [{type => 'bridge', active => 1}] if $path eq '/nodes/pve-test/network';
+        return [{vnet => 'SERVER', type => 'vnet', zone => 'vlanzone', tag => 20, alias => 'Servers'}]
+            if $path eq '/cluster/sdn/vnets' && $params->{running};
         return [] if $path eq '/cluster/resources' && $params->{type} eq 'vm';
         return $params->{vmid} // 240 if $path eq '/cluster/nextid';
         die;
@@ -2051,6 +2096,9 @@ class PerlBridgeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout)
         self.assertEqual(data["bridge_vlans"], {"vmbr0": 1, "vmbr10": 0, "vmbr20": 1})
+        self.assertEqual(data["sdn_vnets"], [
+            {"type": "vnet", "active": "1", "iface": "SERVER", "vlanaware": 0, "zone": "vlanzone", "tag": 20, "alias": "Servers"},
+            {"type": "vnet", "active": "1", "iface": "lab", "vlanaware": 1}])
         self.assertEqual((data["guests"], data["nextid"]), ([], VMID))
         self.assertEqual(self.call("inventory", bridge="vmbr0").returncode, 1)
 

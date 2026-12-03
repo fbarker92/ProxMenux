@@ -244,6 +244,11 @@ def inventory(api, node, vmid=None, *, raw=None):
             vlan_supported = (flag(row.get("bridge_vlan_aware", 0)) if linux_vlans is None
                               else flag(linux_vlans.get(name, 0)))
         bridges[name] = {"id": name, "type": kind, "vlan_supported": vlan_supported}
+    sdn = raw.get("sdn_vnets")
+    for row in sdn if type(sdn) is list else []:
+        vnet = sdn_vnet(row)
+        if vnet is not None and vnet["id"] not in bridges:
+            bridges[vnet["id"]] = vnet
     context = {
         "node": node, "architecture": arch, "limits": limits, "catalog_state": catalog_state,
         "catalog": catalog, "templates": templates, "volumes": volumes, "storages": stores,
@@ -264,6 +269,32 @@ def inventory(api, node, vmid=None, *, raw=None):
             raise LxcError("vmid_in_use", "vmid")
         next_id(raw.get("nextid"), vmid)
     return context
+
+
+def sdn_vnet(row):
+    """One SDN VNet as a bridge for a guest NIC, or None.
+
+    The VNet applies its own tag, so a guest tag is only accepted on a
+    VLAN-aware VNet. Zone, tag and alias only describe it. Malformed rows
+    are skipped: they only narrow the optional VNets, never the bridges.
+    """
+    # Proxmox lists only the VNets of this node; skip one only if marked inactive.
+    if type(row) is not dict or row.get("type") != "vnet" or row.get("active", 1) in (0, "0", False):
+        return None
+    name = row.get("iface")
+    if type(name) is not str or not re.fullmatch(BRIDGE, name):
+        return None
+    vnet = {"id": name, "type": "vnet", "vlan_supported": row.get("vlanaware") in (1, "1", True)}
+    zone, tag, alias = row.get("zone"), row.get("tag"), row.get("alias")
+    if type(zone) is str and re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,7}", zone):
+        vnet["zone"] = zone
+    if type(tag) is str and re.fullmatch(r"[0-9]{1,8}", tag):
+        tag = int(tag)
+    if type(tag) is int and 1 <= tag <= 16777215:
+        vnet["tag"] = tag
+    if type(alias) is str and alias.isprintable() and 0 < len(alias) <= 256:
+        vnet["alias"] = alias
+    return vnet
 
 
 def vlan_identity(row):
