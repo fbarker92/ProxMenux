@@ -43,6 +43,8 @@ function Choice({ value, onChange, options, placeholder, empty, label }: {
     </SelectContent>
   </Select>
 }
+// Prefix of VLAN interface rows in the network choice; bridge names never contain ":".
+const VLAN = "vlan:"
 const finalStates = new Set(["succeeded", "failed", "partial", "not_submitted"])
 const rejected = new Set(["confirmation_required", "plan_changed", "warnings_unaccepted", "invalid_field",
   "invalid_ssh_key", "architecture_unsupported", "bridge_unavailable", "catalog_unavailable",
@@ -62,6 +64,8 @@ type Context = {
   template_storages: string[]
   storages: string[]
   bridges: Record<string, { vlan_supported: boolean }>
+  // Host VLAN interfaces: each stands for its bridge, with the tag when tagged.
+  vlans?: Record<string, { vlan_id: number; bridge: string; tagged: boolean }>
   limits: { cores: number; ram_mib: number }
   capabilities: { mount_points: number; devices: number }
   hardware: Hardware[]
@@ -80,7 +84,7 @@ type Mount = {
 type Draft = {
   vmid: string; hostname: string; template: string; access: Access; keys: string
   storage: string; disk: string; cores: string; ram: string; swap: string
-  bridge: string; vlan: string; staticIp: boolean; cidr: string; gateway: string; dns: string; domains: string
+  bridge: string; vlan: string; vlanInterface: string; staticIp: boolean; cidr: string; gateway: string; dns: string; domains: string
   nesting: boolean; onboot: boolean; start: boolean; prepare: boolean
   mounts: Mount[]; hardware: string[]
 }
@@ -110,7 +114,7 @@ function initialDraft(context: Context): Draft {
     vmid: String(context.next_vmid), hostname: "", template: "", access: "password", keys: "",
     storage: context.storages[0] ?? "", disk: String(defaults.rootfs.size_gib),
     cores: String(defaults.cpu.cores), ram: String(defaults.memory.ram_mib), swap: String(defaults.memory.swap_mib),
-    bridge: "", vlan: "", staticIp: false, cidr: "", gateway: "", dns: "", domains: "",
+    bridge: "", vlan: "", vlanInterface: "", staticIp: false, cidr: "", gateway: "", dns: "", domains: "",
     nesting: defaults.nesting, onboot: defaults.onboot, start: defaults.start_after_create, prepare: defaults.prepare_system,
     mounts: [], hardware: [],
   }
@@ -863,6 +867,9 @@ function PlainLxcWizard({ ref, onCreated, onEditing, onOpenTerminal }: {
       {t(label)}
     </label>
   const number = (min: number, max: number) => ({ type: "number", min, max, step: 1, required: true })
+  const vlans = context.vlans ?? {}
+  // Only a VLAN interface that still maps to the drafted bridge stays selected.
+  const vlanInterface = vlans[draft.vlanInterface]?.bridge === draft.bridge ? draft.vlanInterface : ""
   // While Review checks again, the last result stays in view, dimmed.
   const shown = plan ?? (busy ? lastPlan.current : null)
   const summary = shown?.summary
@@ -939,10 +946,19 @@ function PlainLxcWizard({ ref, onCreated, onEditing, onOpenTerminal }: {
           </div>
         </div>}
         {step === 3 && <>
-          {field("bridge", <Choice value={draft.bridge} onChange={value => update({ bridge: value, vlan: "" })} label={t("bridge")}
-            empty={t("noNetwork")} options={Object.keys(context.bridges).map(bridge => ({ value: bridge }))} />)}
+          {field("bridge", <Choice value={vlanInterface ? VLAN + vlanInterface : draft.bridge} onChange={value => {
+            // A VLAN interface sets its bridge and tag; a bridge keeps the typed tag.
+            const selected = value.startsWith(VLAN) ? vlans[value.slice(VLAN.length)] : undefined
+            update(selected
+              ? { bridge: selected.bridge, vlan: selected.tagged ? String(selected.vlan_id) : "", vlanInterface: value.slice(VLAN.length) }
+              : { bridge: value, vlan: "", vlanInterface: "" })
+          }} label={t("bridge")} empty={t("noNetwork")} options={[
+            ...Object.keys(context.bridges).map(bridge => ({ value: bridge })),
+            ...Object.entries(vlans).sort(([a], [b]) => a.localeCompare(b)).map(([name, vlan]) =>
+              ({ value: VLAN + name, label: `${name} · VLAN ${vlan.vlan_id} · ${vlan.bridge}` })),
+          ]} />)}
           {draft.bridge && <>
-            {context.bridges[draft.bridge]?.vlan_supported && input("vlan", "vlan", { ...number(1, 4094), required: false })}
+            {!vlanInterface && context.bridges[draft.bridge]?.vlan_supported && input("vlan", "vlan", { ...number(1, 4094), required: false })}
             {check("staticIp", "staticIp")}
             {draft.staticIp && <div className="grid gap-3 sm:grid-cols-2">
               {input("cidr", "cidr", { required: true, placeholder: "192.0.2.10/24" })}

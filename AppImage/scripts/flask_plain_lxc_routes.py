@@ -137,6 +137,9 @@ def context(_actor):
                                      if "vztmpl" in storage["content"]),
             storages=sorted(name for name, storage in data["storages"].items() if "rootdir" in storage["content"]),
             bridges=data["bridges"],
+            # Host VLAN interfaces, each with the bridge (and tag) it maps to.
+            vlans={name: {key: vlan[key] for key in ("vlan_id", "bridge", "tagged")}
+                   for name, vlan in data.get("vlans", {}).items()},
             # What the console wizard offers as well: mount points up to the
             # node's limit, and the verified devices of the host by name.
             capabilities=data["capabilities"],

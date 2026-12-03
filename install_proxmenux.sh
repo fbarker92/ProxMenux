@@ -60,7 +60,9 @@ MONITOR_SERVICE_FILE="/etc/systemd/system/proxmenux-monitor.service"
 MONITOR_PORT=8008
 
 # Offline installer envs
-REPO_URL="https://github.com/MacRimi/ProxMenux.git"
+# Fork with VLAN interface selection in the plain LXC wizard; its main branch
+# carries the matching Monitor AppImages built by "Build AppImage Release".
+REPO_URL="https://github.com/fbarker92/ProxMenux.git"
 TEMP_DIR="/tmp/proxmenux-install-$$"
 
 # Load utility functions

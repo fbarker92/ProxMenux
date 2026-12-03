@@ -634,17 +634,35 @@ def password_fields(ui):
         ui.message(2, ui.t(N_("Use 5 to 256 characters and enter the same password twice.")))
 
 
+def vlan_label(name, vlan):
+    return f"{name} · VLAN {vlan['vlan_id']} · {vlan['bridge']}"
+
+
+def network_default(current, vlans):
+    """The menu row for a draft network: a VLAN interface that gives exactly
+    this bridge and tag, otherwise the bridge itself."""
+    if not current:
+        return "none"
+    for name, vlan in sorted(vlans.items()):
+        if vlan["tagged"] and vlan["bridge"] == current["bridge"] and vlan["vlan_id"] == current.get("vlan_tag"):
+            return "vlan:" + name
+    return "bridge:" + current["bridge"]
+
+
 def network_fields(ui, context, current=None, dns=None):
     dns = dns or {}
     bridges = context["bridges"]
-    choices = [("none", ui.t(N_("No network interface")))] + [
+    vlans = context.get("vlans", {})
+    # A VLAN interface stands for its bridge and tag: the container's NIC is
+    # still created as bridge=…,tag=… exactly as with a typed VLAN tag.
+    choices = NamedChoices([("none", ui.t(N_("No network interface")))] + [
         ("bridge:" + key, key) for key in sorted(bridges)
-    ]
-    choice = ui.choose(4, N_("Choose the container network"), choices,
-                       default="bridge:" + current["bridge"] if current else "none")
+    ] + [("vlan:" + key, vlan_label(key, vlans[key])) for key in sorted(vlans)])
+    choice = ui.choose(4, N_("Choose the container network"), choices, default=network_default(current, vlans))
     if choice == "none":
         return None, {}
-    bridge = choice.removeprefix("bridge:")
+    interface = vlans[choice.removeprefix("vlan:")] if choice.startswith("vlan:") else None
+    bridge = interface["bridge"] if interface else choice.removeprefix("bridge:")
     previous_ipv4 = (current or {}).get("ipv4", {})
     mode = ui.choose(4, N_("Choose IPv4 configuration"), [("dhcp", "DHCP"), ("static", ui.t(N_("Static IPv4")))],
                      default=previous_ipv4.get("mode", "dhcp"))
@@ -655,7 +673,10 @@ def network_fields(ui, context, current=None, dns=None):
         if gateway:
             ipv4["gateway"] = gateway
     network = {"bridge": bridge, "ipv4": ipv4}
-    if bridges[bridge]["vlan_supported"]:
+    if interface is not None:
+        if interface["tagged"]:
+            network["vlan_tag"] = interface["vlan_id"]
+    elif bridges[bridge]["vlan_supported"]:
         vlan = ui.number(4, N_("VLAN tag (optional)"), (current or {}).get("vlan_tag", ""), optional=True)
         if vlan is not None:
             network["vlan_tag"] = vlan

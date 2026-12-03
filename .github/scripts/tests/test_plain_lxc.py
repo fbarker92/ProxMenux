@@ -536,6 +536,34 @@ class EngineTests(unittest.TestCase):
         self.api.bridge_vlans = None
         self.assertTrue(self.call("context")["bridges"]["vmbr0"]["vlan_supported"])
 
+    def test_context_offers_vlan_interfaces_by_the_bridge_a_container_joins(self):
+        self.api.network[0]["bridge_ports"] = "eno1"
+        self.api.network += [
+            {"type": "bridge", "iface": "vmbr20", "active": 1, "bridge_ports": "eno1.20"},
+            {"type": "vlan", "iface": "vmbr0.30", "active": 1},
+            {"type": "vlan", "iface": "vlan40", "active": 1, "vlan-raw-device": "vmbr0"},
+            {"type": "vlan", "iface": "eno1.20", "active": 1, "vlan-id": 20, "vlan-raw-device": "eno1"},
+            # Neither bridged nor on a bridge, inactive, or malformed: not offered.
+            {"type": "vlan", "iface": "eno1.50", "active": 1},
+            {"type": "vlan", "iface": "vmbr0.60", "active": 0},
+            {"type": "vlan", "iface": "vmbr0.4095", "active": 1},
+            {"type": "vlan", "iface": "vlan70", "active": 1},
+            {"type": "vlan", "iface": "bad name.80", "active": 1},
+            {"type": "vlan", "iface": "vmbr0.90", "active": "yes"},
+        ]
+        self.api.bridge_vlans["vmbr20"] = False
+        self.assertEqual(self.call("context")["vlans"], {
+            "vmbr0.30": {"id": "vmbr0.30", "vlan_id": 30, "raw_device": "vmbr0", "bridge": "vmbr0", "tagged": True},
+            "vlan40": {"id": "vlan40", "vlan_id": 40, "raw_device": "vmbr0", "bridge": "vmbr0", "tagged": True},
+            "eno1.20": {"id": "eno1.20", "vlan_id": 20, "raw_device": "eno1", "bridge": "vmbr20", "tagged": False},
+        })
+        # The bridges themselves are unchanged by the VLAN interface rows.
+        self.assertEqual(sorted(self.call("context")["bridges"]), ["vmbr0", "vmbr20"])
+        # A bridge that cannot carry a tag offers no tagged VLAN interface.
+        self.api.bridge_vlans["vmbr0"] = False
+        self.assertEqual(list(self.call("context")["vlans"]), ["eno1.20"])
+        self.assertEqual(self.api.writes, [])
+
     def test_collision_after_confirmation_and_plan_change_prevent_write(self):
         payload = self.create_body()
         self.api.guests.append({"type": "qemu", "vmid": VMID, "node": "pve-other"})
@@ -1481,6 +1509,55 @@ class ReviewEditingTests(unittest.TestCase):
             self.assertIn("VLAN tag: 201", ui.summaries[-1][0])
             self.assertEqual(api.writes, []); self.assertFalse(store.directory.exists())
             self.assertNotIn(PASSWORD, json.dumps(calls)); self.assertNotIn(PASSWORD, repr(ui.summaries))
+
+    def test_review_selects_vlan_interfaces_as_bridge_and_tag_and_keeps_typed_tags(self):
+        prompt, tag = "Choose the container network", "VLAN tag (optional)"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder); api, store = FakePVE(path), Operations(path / "state", os.getuid())
+            api.network += [
+                {"type": "bridge", "iface": "vmbr20", "active": 1, "bridge_ports": "eno1.20"},
+                {"type": "vlan", "iface": "vmbr0.30", "active": 1},
+                {"type": "vlan", "iface": "eno1.20", "active": 1},
+            ]
+            api.bridge_vlans["vmbr20"] = False
+            ui = EditingDialog([("network", {prompt: "vlan:vmbr0.30"}), ("network", {prompt: "vlan:eno1.20"}),
+                                ("network", {prompt: "bridge:vmbr0", tag: 31}), ("close", {})])
+            with self.simulate_engine(api, store) as calls:
+                wizard.wizard(ui)
+            networks = [x["spec"]["network"] for x in calls if x["action"] == "plan"]
+            self.assertEqual([(n["bridge"], n.get("vlan_tag")) for n in networks],
+                             [("vmbr0", 200), ("vmbr0", 30), ("vmbr20", None), ("vmbr0", 31)])
+            menus = [default for name, default in ui.defaults if name == prompt]
+            # A tagged VLAN interface is offered again as itself; an untagged one
+            # leaves only its bridge in the draft.
+            self.assertEqual(menus, ["bridge:vmbr0", "vlan:vmbr0.30", "bridge:vmbr20"])
+            # The typed tag is asked only when a bridge, not a VLAN interface, is chosen.
+            self.assertEqual([name for name, _ in ui.defaults].count(tag), 1)
+            self.assertIn("VLAN tag: 30", ui.summaries[1][0])
+            self.assertIn("VLAN tag: 31", ui.summaries[-1][0])
+            self.assertEqual(api.writes, []); self.assertFalse(store.directory.exists())
+
+    def test_network_menu_names_vlan_interfaces_by_vlan_and_bridge(self):
+        class Menu:
+            t = staticmethod(lambda text: text)
+            def choose(self, step, prompt, choices, default=""):
+                self.choices, self.default = choices, default
+                return "none"
+        context = {"bridges": {"vmbr0": {"vlan_supported": True}},
+                   "vlans": {"vmbr0.30": {"vlan_id": 30, "bridge": "vmbr0", "tagged": True}}}
+        ui = Menu()
+        self.assertEqual(wizard.network_fields(ui, context, {"bridge": "vmbr0", "vlan_tag": 30}), (None, {}))
+        self.assertIsInstance(ui.choices, wizard.NamedChoices)
+        self.assertEqual(list(ui.choices), [("none", "No network interface"), ("bridge:vmbr0", "vmbr0"),
+                                            ("vlan:vmbr0.30", "vmbr0.30 · VLAN 30 · vmbr0")])
+        self.assertEqual(ui.default, "vlan:vmbr0.30")
+        # A tag without a matching VLAN interface keeps the bridge row.
+        wizard.network_fields(ui, context, {"bridge": "vmbr0", "vlan_tag": 31})
+        self.assertEqual(ui.default, "bridge:vmbr0")
+        # Contexts from before VLAN interfaces were listed still work.
+        wizard.network_fields(ui, {"bridges": context["bridges"]})
+        self.assertEqual(ui.default, "none")
+        self.assertEqual(len(ui.choices), 2)
 
     def test_cancel_mid_group_discards_all_partial_changes(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -248,6 +248,7 @@ def inventory(api, node, vmid=None, *, raw=None):
         "node": node, "architecture": arch, "limits": limits, "catalog_state": catalog_state,
         "catalog": catalog, "templates": templates, "volumes": volumes, "storages": stores,
         "unavailable_storages": unavailable, "bridges": bridges,
+        "vlans": vlan_interfaces(raw["network"], active_bridges, bridges),
     }
     capabilities = raw.get('capabilities', {})
     if type(capabilities) is not dict:
@@ -263,6 +264,60 @@ def inventory(api, node, vmid=None, *, raw=None):
             raise LxcError("vmid_in_use", "vmid")
         next_id(raw.get("nextid"), vmid)
     return context
+
+
+def vlan_identity(row):
+    """The raw device and VLAN ID of one Linux VLAN interface, or None.
+
+    ifupdown names them raw.ID (vmbr0.20, eno1.20) or vlanID with an explicit
+    vlan-raw-device; Proxmox reports the explicit keys only when they are set.
+    """
+    name = row.get("iface")
+    if type(name) is not str or not re.fullmatch(BRIDGE, name):
+        return None
+    raw, tag = row.get("vlan-raw-device"), row.get("vlan-id")
+    dotted = re.fullmatch(r"(.+)\.([0-9]{1,4})", name)
+    bare = re.fullmatch(r"vlan([0-9]{1,4})", name)
+    if dotted:
+        raw, tag = raw or dotted[1], tag if tag is not None else dotted[2]
+    elif bare and tag is None:
+        tag = bare[1]
+    if type(tag) is str and re.fullmatch(r"[0-9]{1,4}", tag):
+        tag = int(tag)
+    if type(tag) is not int or not 1 <= tag <= 4094 or type(raw) is not str or not re.fullmatch(BRIDGE, raw):
+        return None
+    return name, raw, tag
+
+
+def vlan_interfaces(network, active_bridges, bridges):
+    """Active host VLAN interfaces a container NIC can join, by bridge.
+
+    A guest NIC always plugs into a bridge, never into a VLAN interface
+    itself. A VLAN interface that is a port of an active bridge reaches its
+    VLAN through that bridge, untagged. One on top of a bridge that accepts
+    tags (vmbr0.20 on a VLAN-aware vmbr0) is the same as that bridge with the
+    tag. Any other VLAN interface is not offered. Malformed rows are skipped:
+    they only narrow this optional list, never the bridges.
+    """
+    ports = {}
+    for row in active_bridges:
+        members = row.get("bridge_ports")
+        if row["type"] == "bridge" and type(members) is str:
+            for port in members.split():
+                ports.setdefault(port, row["iface"])
+    vlans = {}
+    for row in network:
+        if row.get("type") != "vlan" or row.get("active") not in (1, True):
+            continue
+        identity = vlan_identity(row)
+        if identity is None:
+            continue
+        name, raw, tag = identity
+        if ports.get(name) in bridges:
+            vlans[name] = {"id": name, "vlan_id": tag, "raw_device": raw, "bridge": ports[name], "tagged": False}
+        elif raw in bridges and bridges[raw]["vlan_supported"]:
+            vlans[name] = {"id": name, "vlan_id": tag, "raw_device": raw, "bridge": raw, "tagged": True}
+    return vlans
 
 
 def occupied_ids(data):

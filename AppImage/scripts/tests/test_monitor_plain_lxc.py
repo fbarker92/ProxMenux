@@ -152,6 +152,13 @@ class PlainLxcMonitorTests(unittest.TestCase):
         self.assertEqual([call["action"] for call in self.calls], ["context"] * 3)
         self.assertFalse(self.api.writes)
 
+    def test_context_lists_vlan_interfaces_with_their_bridge_and_tag_only(self):
+        self.assertEqual(self.request("context").json["vlans"], {})
+        self.api.network.append({"type": "vlan", "iface": "vmbr0.30", "active": 1})
+        self.assertEqual(self.request("context").json["vlans"],
+                         {"vmbr0.30": {"vlan_id": 30, "bridge": "vmbr0", "tagged": True}})
+        self.assertFalse(self.api.writes)
+
     def download_selection(self, **changes):
         return {"node": NODE, "catalog_id": NAME, "template_storage": "local", **changes}
 
