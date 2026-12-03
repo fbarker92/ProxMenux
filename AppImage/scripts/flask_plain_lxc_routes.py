@@ -31,6 +31,7 @@ REJECTED = {
     "node_not_local", "plan_changed", "request_conflict", "storage_unavailable",
     "target_operation_pending", "template_architecture_mismatch", "template_checksum_mismatch",
     "template_already_present", "template_unverified", "vmid_in_use", "warnings_unaccepted",
+    "template_architecture_required", "template_unavailable",
     "resource_unavailable", "resource_unsupported", "resource_in_use",
 }
 
@@ -102,6 +103,17 @@ def _is_system_template(template, architecture):
     return template.get("origin") == "system" and template.get("architecture") == architecture
 
 
+def _is_usable_template(template, architecture):
+    """A template the wizard offers, as the console wizard does: a catalog
+    one (Proxmox or TurnKey) of this architecture, whose checksum the engine
+    checks, or a local one the administrator supplied, whose architecture is
+    chosen and which is created behind the custom_template warning."""
+    origin = template.get("origin")
+    if origin in ("system", "turnkey"):
+        return template.get("architecture") == architecture
+    return origin == "local"
+
+
 def _download_target(inventory, node, name, storage):
     if node != inventory["node"]:
         raise EngineError("node_not_local", "node")
@@ -129,7 +141,10 @@ def context(_actor):
             node=data["node"], architecture=architecture, next_vmid=data["next_vmid"],
             defaults=data["defaults"], limits=data["limits"],
             templates=sorted(volume for volume, template in data["templates"].items()
-                             if _is_system_template(template, architecture)),
+                             if _is_usable_template(template, architecture)),
+            # Where each template comes from: system, turnkey or local.
+            template_origins={volume: template["origin"] for volume, template in data["templates"].items()
+                              if _is_usable_template(template, architecture)},
             catalog=sorted(name for name, template in data["catalog"].items()
                            if _is_system_template(template, architecture)),
             catalog_state=data["catalog_state"],
@@ -163,7 +178,8 @@ def plan(actor):
     if type(spec) is not dict or not spec.keys() <= SPEC_FIELDS:
         return _error("invalid_field", 422)
     template = spec.get("template")
-    if (type(template) is not dict or set(template) != {"volume_id"}
+    if (type(template) is not dict or "volume_id" not in template
+            or not set(template) <= {"volume_id", "architecture"}
             or not isinstance(template["volume_id"], str)):
         return _error("template_unverified", 422, "template.volume_id")
     try:
@@ -171,11 +187,13 @@ def plan(actor):
         if spec.get("node") != inventory["node"]:
             return _error("node_not_local", 422, "node")
         selected = inventory["templates"].get(template["volume_id"], {})
-        if not _is_system_template(selected, inventory["architecture"]):
+        if not _is_usable_template(selected, inventory["architecture"]):
             return _error("template_unverified", 422, "template.volume_id")
         checked = _engine("plan", spec=spec)
         canonical = checked["plan"]
-        if not _is_system_template(canonical["resources"]["template"], inventory["architecture"]):
+        chosen = canonical["resources"]["template"]
+        if (not _is_usable_template(chosen, inventory["architecture"])
+                or chosen.get("architecture") != inventory["architecture"]):
             return _error("template_unverified", 422, "template.volume_id")
         normalized = canonical["spec"]
         operation = {"actor": actor, "node": normalized["node"], "vmid": normalized["vmid"],

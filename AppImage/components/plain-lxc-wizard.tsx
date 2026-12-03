@@ -51,7 +51,8 @@ const rejected = new Set(["confirmation_required", "plan_changed", "warnings_una
   "disk_space_insufficient", "node_capacity_exceeded", "node_not_local", "request_conflict",
   "storage_unavailable", "target_operation_pending", "template_architecture_mismatch",
   "template_already_present", "template_checksum_mismatch", "template_unverified", "vmid_in_use",
-  "resource_unavailable", "resource_unsupported", "resource_in_use"])
+  "resource_unavailable", "resource_unsupported", "resource_in_use", "template_architecture_required",
+  "template_unavailable"])
 
 type Access = "password" | "ssh_key" | "both"
 type Context = {
@@ -59,6 +60,9 @@ type Context = {
   architecture: string
   next_vmid: number
   templates: string[]
+  // Where each template comes from. A local one is the administrator's own:
+  // its architecture is chosen here and it is created behind a warning.
+  template_origins?: Record<string, "system" | "turnkey" | "local">
   catalog: string[]
   catalog_state: "available" | "empty" | "unavailable"
   template_storages: string[]
@@ -83,14 +87,14 @@ type Mount = {
   read_only: boolean; backup: boolean
 }
 type Draft = {
-  vmid: string; hostname: string; template: string; access: Access; keys: string
+  vmid: string; hostname: string; template: string; architecture: string; access: Access; keys: string
   storage: string; disk: string; cores: string; ram: string; swap: string
   bridge: string; vlan: string; vlanInterface: string; staticIp: boolean; cidr: string; gateway: string; dns: string; domains: string
   nesting: boolean; onboot: boolean; start: boolean; prepare: boolean
   mounts: Mount[]; hardware: string[]
 }
 type Summary = {
-  node: string; vmid: number; hostname: string; template: { volume_id: string }
+  node: string; vmid: number; hostname: string; template: { volume_id: string; architecture?: string }
   access: { mode: Access }; rootfs: { storage: string; size_gib: number }; cpu: { cores: number }
   memory: { ram_mib: number; swap_mib: number }
   network: null | { bridge: string; vlan_tag?: number; ipv4: { mode: string; cidr?: string; gateway?: string } }
@@ -112,7 +116,7 @@ type WizardHandle = { dismissSuccessfulCreate: () => void }
 function initialDraft(context: Context): Draft {
   const defaults = context.defaults
   return {
-    vmid: String(context.next_vmid), hostname: "", template: "", access: "password", keys: "",
+    vmid: String(context.next_vmid), hostname: "", template: "", architecture: context.architecture, access: "password", keys: "",
     storage: context.storages[0] ?? "", disk: String(defaults.rootfs.size_gib),
     cores: String(defaults.cpu.cores), ram: String(defaults.memory.ram_mib), swap: String(defaults.memory.swap_mib),
     bridge: "", vlan: "", vlanInterface: "", staticIp: false, cidr: "", gateway: "", dns: "", domains: "",
@@ -128,7 +132,8 @@ function suggestedHostname(template: string) {
 function specFor(context: Context, draft: Draft) {
   return {
     node: context.node, vmid: Number(draft.vmid), hostname: draft.hostname.trim(),
-    template: { volume_id: draft.template },
+    template: { volume_id: draft.template,
+      ...(context.template_origins?.[draft.template] === "local" && { architecture: draft.architecture || context.architecture }) },
     access: { mode: draft.access, ssh_public_keys: draft.access === "password" ? [] : draft.keys.split(/\r?\n/).map(key => key.trim()).filter(Boolean) },
     rootfs: { storage: draft.storage, size_gib: Number(draft.disk) }, cpu: { cores: Number(draft.cores) },
     memory: { ram_mib: Number(draft.ram), swap_mib: Number(draft.swap) },
@@ -803,7 +808,8 @@ function PlainLxcWizard({ ref, onCreated, onEditing, onOpenTerminal }: {
       "disk_space_insufficient", "bridge_unavailable", "storage_unavailable_browser", "receipt_invalid",
       "target_operation_pending", "invalid_field", "invalid_ssh_key", "catalog_unavailable",
       "template_already_present", "storage_unavailable", "resource_unavailable", "resource_unsupported",
-      "resource_in_use"].includes(error) ? "error." + error : "error.unavailable")}
+      "resource_in_use", "template_architecture_required", "template_architecture_mismatch",
+      "template_unavailable"].includes(error) ? "error." + error : "error.unavailable")}
   </p>
   const downloading = receipt?.action === "download_template"
   if (receipt) {
@@ -876,7 +882,8 @@ function PlainLxcWizard({ ref, onCreated, onEditing, onOpenTerminal }: {
   const summary = shown?.summary
   const yesNo = (enabled: boolean) => t(enabled ? "yes" : "no")
   const rows = summary ? [
-    [t("system"), `${summary.node} · LXC ${summary.vmid} · ${summary.hostname}`, summary.template.volume_id,
+    [t("system"), `${summary.node} · LXC ${summary.vmid} · ${summary.hostname}`,
+      [summary.template.volume_id, summary.template.architecture].filter(Boolean).join(" · "),
       `${t("nesting")} · ${yesNo(summary.nesting)} / ${t("onboot")} · ${yesNo(summary.onboot)}`,
       `${t("start")} · ${yesNo(summary.start_after_create)} / ${t("prepare")} · ${yesNo(summary.prepare_system)}`],
     [t("access"), t("access_" + summary.access.mode)],
@@ -904,7 +911,18 @@ function PlainLxcWizard({ ref, onCreated, onEditing, onOpenTerminal }: {
             {input("vmid", "vmid", number(100, 999999999))}
           </div>
           {field("template", <Choice value={draft.template} onChange={value => update(selectTemplate(draft, value))}
-            label={t("template")} placeholder={t("selectTemplate")} options={context.templates.map(template => ({ value: template }))} />)}
+            label={t("template")} placeholder={t("selectTemplate")} options={context.templates.map(template => {
+              const origin = context.template_origins?.[template]
+              return { value: template, label: origin === "local" ? `${template} · ${t("customTemplate")}`
+                : origin === "turnkey" ? `${template} · TurnKey` : template }
+            })} />)}
+          {context.template_origins?.[draft.template] === "local" && <div className="space-y-2">
+            {field("templateArchitecture", <Choice value={draft.architecture} onChange={architecture => update({ architecture })}
+              label={t("templateArchitecture")} options={[{ value: "amd64" }, { value: "arm64" }]} />)}
+            <p role="note" className="flex items-start gap-2 text-xs text-muted-foreground">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("warning.custom_template")}
+            </p>
+          </div>}
           {!context.templates.length && <p role="status" className="text-sm text-muted-foreground">{t("noTemplates")}</p>}
           <TemplateDownload key={draft.template} context={context} busy={busy} onDownload={download} t={t} />
           {input("hostname", "hostname", { required: true, maxLength: 253 })}

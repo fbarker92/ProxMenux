@@ -25,6 +25,7 @@ import { LxcTerminalModal } from "./lxc-terminal-modal"
 import { LxcRemoveDialog } from "./lxc-remove-dialog"
 import lxcFooterStyles from "./lxc-footer.module.css"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { LxcTemplatesPanel } from "./lxc-templates-panel"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { LxcUpdateJobs } from "./lxc-update-jobs"
 import { sortVmRows, useVmListLayout, VmCardTooltip, VmListActions, VmListColumnPicker, VmListGrid, VmListMetric, VmListRow, VmListToolbar, VmListTransfer } from "./vm-list-layout"
@@ -300,6 +301,7 @@ const inventoryTypeKey = "proxmenux.vmListType"
 const inventoryFilterButton = "inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors md:w-auto"
 const inventoryFilterActive = "bg-blue-500 text-white shadow-sm"
 const inventoryFilterIdle = "text-muted-foreground hover:text-foreground hover:bg-background/60"
+const listViewKey = "proxmenux.vmLxc.listView"
 
 function hasLxcPendingUpdates(vm: VMData): boolean {
   if (vm.type !== "lxc") return false
@@ -2003,6 +2005,25 @@ export function VirtualMachines() {
     }
   }, [typeFilter])
 
+  // Guests or the LXC template archives in the "Virtual Machines &
+  // Containers" card. Templates are managed by administrators on Proxmox VE.
+  const templatesAvailable = capabilities.admin && !isPbs
+  const [listView, setListView] = useState<"guests" | "templates">(() => {
+    try {
+      return window.localStorage.getItem(listViewKey) === "templates" ? "templates" : "guests"
+    } catch {
+      return "guests"
+    }
+  })
+  const shownListView = templatesAvailable ? listView : "guests"
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(listViewKey, listView)
+    } catch {
+      // The current view still works when browser storage is unavailable.
+    }
+  }, [listView])
+
   // Status filter for the "Virtual Machines & Containers" list. Persisted
   // to localStorage so a reload keeps the operator's last view.
   const [statusFilter, setStatusFilter] = useState<"all" | "running" | "stopped">(() => {
@@ -3492,9 +3513,23 @@ export function VirtualMachines() {
               <Server className="h-6 w-6" />
               {t("vmLxc.listTitle")}
             </CardTitle>
-            {capabilities.admin && !isPbs && <PlainLxcCreate onCreated={() => void mutate()}
-              onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />}
+            <div className="flex flex-wrap items-center gap-2">
+              {templatesAvailable && <div role="tablist" aria-label={t("lxcTemplates.tabs.ariaLabel")}
+                className="inline-flex gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                {(["guests", "templates"] as const).map((view) => (
+                  <button key={view} type="button" role="tab" aria-selected={shownListView === view}
+                    onClick={() => setListView(view)}
+                    className={`${inventoryFilterButton} ${shownListView === view ? inventoryFilterActive : inventoryFilterIdle}`}>
+                    {view === "guests" ? <Server className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+                    {t(`lxcTemplates.tabs.${view}`)}
+                  </button>
+                ))}
+              </div>}
+              {capabilities.admin && !isPbs && <PlainLxcCreate onCreated={() => void mutate()}
+                onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />}
+            </div>
           </div>
+          {shownListView === "guests" && <>
           <VmListToolbar
             actions={
               <VmListActions key="actions" layout={listLayout} keys={filteredVMs.map(listKey)}
@@ -3598,7 +3633,13 @@ export function VirtualMachines() {
                 })}
               </span>
              )}
+          </>}
         </CardHeader>
+        {shownListView === "templates" ? (
+          <CardContent>
+            <LxcTemplatesPanel />
+          </CardContent>
+        ) : (
         <CardContent>
           {safeVMData.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">{t("vmLxc.empty")}</div>
@@ -3945,6 +3986,7 @@ export function VirtualMachines() {
             </VmListGrid>
           )}
         </CardContent>
+        )}
       </Card>
 
       <Dialog

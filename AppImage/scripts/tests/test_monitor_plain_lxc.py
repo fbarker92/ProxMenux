@@ -152,6 +152,24 @@ class PlainLxcMonitorTests(unittest.TestCase):
         self.assertEqual([call["action"] for call in self.calls], ["context"] * 3)
         self.assertFalse(self.api.writes)
 
+    def test_a_custom_archive_is_offered_and_planned_with_its_chosen_architecture(self):
+        # The archive on the node is no longer in the catalog: it is the administrator's own.
+        self.api.catalog = {**self.api.catalog, "template": "other-13-standard_13.1-2_amd64.tar.zst",
+                            "location": "http://download.proxmox.com/images/system/other-13-standard_13.1-2_amd64.tar.zst"}
+        context = self.request("context").json
+        self.assertEqual(context["templates"], [VOLUME])
+        self.assertEqual(context["template_origins"], {VOLUME: "local"})
+        response = self.request("plan", data={"spec": self.spec})
+        self.assertEqual((response.status_code, response.json["error"]), (422, "template_architecture_required"))
+        self.spec["template"] = {"volume_id": VOLUME, "architecture": "arm64"}
+        self.assertEqual(self.request("plan", data={"spec": self.spec}).json["error"], "template_architecture_mismatch")
+        self.spec["template"] = {"volume_id": VOLUME, "architecture": "amd64"}
+        checked = self.checked()
+        self.assertIn("custom_template", checked["warnings"])
+        self.spec["template"] = {"volume_id": VOLUME, "architecture": "amd64", "extra": True}
+        self.assertEqual(self.request("plan", data={"spec": self.spec}).json["error"], "template_unverified")
+        self.assertFalse(self.api.writes)
+
     def test_context_lists_vlan_interfaces_with_their_bridge_and_tag_only(self):
         self.assertEqual(self.request("context").json["vlans"], {})
         self.api.network.append({"type": "vlan", "iface": "vmbr0.30", "active": 1})

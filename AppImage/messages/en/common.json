@@ -1,7 +1,7 @@
 {
   "plainLxc": {
     "create": "Create LXC",
-    "description": "Create an unprivileged Linux container from an official Proxmox template.",
+    "description": "Create an unprivileged Linux container from a Proxmox, TurnKey or custom template.",
     "steps": "Creation steps",
     "system": "System",
     "access": "Access",
@@ -16,6 +16,8 @@
     "downloadTemplate": "Download an official template",
     "searchTemplates": "Search official templates",
     "officialTemplate": "Official template",
+    "customTemplate": "Custom",
+    "templateArchitecture": "Template architecture",
     "noMatchingTemplates": "No matching templates",
     "noTemplateStorage": "No storage on this node accepts container templates.",
     "templateStorage": "Template storage",
@@ -127,7 +129,8 @@
       "bind_mount": "Bind mounts expose host data and are not included in container backups. Permissions are kept unchanged; an unprivileged container may need existing UID/GID permissions.",
       "device_passthrough": "Device passthrough uses the existing host drivers and shares the selected device nodes. Required software inside the container is not installed automatically.",
       "nesting_enabled": "Nesting allows running containers inside this LXC and reduces isolation.",
-      "storage_overcommit": "The logical disk size exceeds the currently available storage."
+      "storage_overcommit": "The logical disk size exceeds the currently available storage.",
+      "custom_template": "This is a custom template supplied by an administrator. Its checksum identifies the selected file; it does not certify its publisher or contents."
     },
     "error": {
       "resource_unavailable": "A selected device or directory is no longer available. Check it on the host and try again.",
@@ -139,7 +142,10 @@
       "password_mismatch": "The root passwords must match.",
       "plan_changed": "The checked configuration is no longer current. Check the configuration again.",
       "vmid_in_use": "This container ID is already in use.",
-      "template_unverified": "This official template is no longer available.",
+      "template_unverified": "This template is no longer available.",
+      "template_architecture_required": "Choose the architecture of this custom template.",
+      "template_architecture_mismatch": "The template architecture does not match this node.",
+      "template_unavailable": "The template file could not be read on its storage.",
       "template_already_present": "This template already exists on the selected storage.",
       "template_checksum_mismatch": "The template checksum could not be verified.",
       "catalog_unavailable": "The official template catalog is currently unavailable.",
@@ -149,6 +155,158 @@
       "storage_unavailable_browser": "The browser could not save the operation for tracking.",
       "receipt_invalid": "This operation record has expired or belongs to another account.",
       "target_operation_pending": "An operation is already in progress for this container or template."
+    }
+  },
+  "lxcTemplates": {
+    "tabs": {
+      "ariaLabel": "List view",
+      "guests": "Guests",
+      "templates": "Templates"
+    },
+    "loading": "Loading templates…",
+    "loadError": "The templates could not be read.",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "close": "Close",
+    "cancel": "Cancel",
+    "searchPlaceholder": "Search templates…",
+    "searchAriaLabel": "Search templates",
+    "storageFilter": "Filter by storage",
+    "allStorages": "All storages",
+    "originFilter": "Filter by origin",
+    "origin": {
+      "all": "All",
+      "system": "Proxmox",
+      "turnkey": "TurnKey",
+      "custom": "Custom",
+      "oci": "OCI image"
+    },
+    "empty": "No templates on this node yet. Download one from the catalog or a URL, or upload your own.",
+    "noMatches": "No templates match the current filters.",
+    "noStorage": "No active storage on this node holds container templates. Enable the Container template content type on a storage first.",
+    "nameHelp": "Use letters, digits, dots, dashes, underscores or plus signs, ending in .tar, .tar.gz, .tar.xz, .tar.zst, .tar.bz2, .tar.lzma or .tgz.",
+    "storage": "Storage",
+    "storageFree": "{free} free",
+    "download": "Download",
+    "upload": "Upload",
+    "columns": {
+      "name": "Name",
+      "storage": "Storage",
+      "size": "Size",
+      "added": "Added",
+      "actions": "Actions"
+    },
+    "actions": {
+      "menu": "Actions for {name}",
+      "verify": "Verify checksum",
+      "rename": "Rename",
+      "copy": "Copy to storage",
+      "move": "Move to storage",
+      "delete": "Delete"
+    },
+    "catalog": {
+      "tab": "Catalog",
+      "search": "Search the catalog…",
+      "refresh": "Refresh catalog",
+      "refreshing": "Refreshing…",
+      "unavailable": "The template catalog could not be read. Refresh it, or check that the node can reach the internet.",
+      "empty": "The catalog is empty. Refresh it to load the latest templates.",
+      "noMatches": "No catalog templates match.",
+      "downloaded": "on {storages}",
+      "info": "More information"
+    },
+    "url": {
+      "tab": "From URL",
+      "url": "Archive URL",
+      "urlHelp": "An http or https link to a container template archive. The node downloads it directly.",
+      "filename": "File name",
+      "checksumAlgorithm": "Checksum",
+      "noChecksum": "None",
+      "checksum": "Expected checksum",
+      "verifyCertificates": "Verify TLS certificates"
+    },
+    "downloadDialog": {
+      "title": "Download template",
+      "description": "The node downloads the template itself, as a Proxmox task. Catalog templates are checked against their published checksum.",
+      "start": "Download"
+    },
+    "uploadDialog": {
+      "title": "Upload template",
+      "description": "Send a container template archive from this computer to a storage on {node}.",
+      "file": "Archive file",
+      "filename": "Save as",
+      "start": "Upload",
+      "uploading": "Uploading… {percent}%",
+      "verifying": "Checking and saving the archive…",
+      "done": "{name} was uploaded to {storage}."
+    },
+    "renameDialog": {
+      "title": "Rename template",
+      "description": "The archive keeps its place on {storage}. Containers already created from it are not affected.",
+      "filename": "New file name",
+      "confirm": "Rename",
+      "catalogNote": "A renamed catalog template no longer matches the catalog: it is listed and offered as a custom template."
+    },
+    "copyDialog": {
+      "titleCopy": "Copy template",
+      "titleMove": "Move template",
+      "description": "{name} on {source}",
+      "target": "Target storage",
+      "noTarget": "No other storage on this node holds container templates.",
+      "confirmCopy": "Copy",
+      "confirmMove": "Move"
+    },
+    "deleteDialog": {
+      "title": "Delete template?",
+      "description": "{name} will be removed from {storage}. Containers already created from it are not affected. This cannot be undone.",
+      "confirm": "Delete"
+    },
+    "verifyDialog": {
+      "title": "Verify checksum",
+      "running": "Computing the SHA-512 checksum…",
+      "verified": "The archive matches the {origin} catalog checksum.",
+      "mismatch": "The archive does not match the catalog checksum. Delete it and download it again.",
+      "no_reference": "This archive is not in the catalog, so there is no checksum to compare it with. Compare its SHA-512 below with the one its publisher gives.",
+      "actual": "SHA-512",
+      "expected": "Expected"
+    },
+    "jobs": {
+      "title": "Transfers",
+      "dismiss": "Dismiss",
+      "kind": {
+        "catalog": "Downloading",
+        "url": "Downloading",
+        "copy": "Copying",
+        "move": "Moving"
+      },
+      "to": "to {storage}",
+      "running": "In progress",
+      "succeeded": "Done",
+      "failed": "Failed",
+      "interrupted": "The transfer stopped without reporting a result."
+    },
+    "errors": {
+      "invalid_field": "Check the values and try again.",
+      "storage_unavailable": "The selected storage is not available for templates.",
+      "template_exists": "An archive with this name already exists on that storage.",
+      "template_busy": "A transfer is still using this archive. Wait for it to finish.",
+      "template_unknown": "This template is not in the catalog for this node's architecture.",
+      "template_not_found": "This archive is no longer on its storage. Refresh the list.",
+      "template_unmanaged": "This archive cannot be changed from here.",
+      "catalog_unavailable": "The template catalog is currently unavailable.",
+      "disk_space_insufficient": "The target storage does not have enough free space.",
+      "checksum_mismatch": "The uploaded file does not match the checksum you entered. It was discarded.",
+      "length_required": "The browser did not send the file size. Try again.",
+      "upload_incomplete": "The upload was interrupted before the whole file arrived.",
+      "write_failed": "The archive could not be written to the storage.",
+      "pve_failed": "Proxmox refused the request.",
+      "pve_timeout": "Proxmox did not answer in time.",
+      "pve_unavailable": "The Proxmox tools are not available on this node.",
+      "pve_output_invalid": "Proxmox gave an unexpected answer.",
+      "node_unavailable": "The local node could not be identified.",
+      "pve_required": "Templates are managed on Proxmox VE nodes only.",
+      "network": "The connection to the Monitor was lost.",
+      "unavailable": "The request could not be completed."
     }
   },
   "catalog": {
