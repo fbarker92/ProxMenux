@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { Progress } from "./ui/progress"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "./ui/dialog"
-import { Server, Play, Square, Cpu, MemoryStick, HardDrive, Network, Power, RotateCcw, StopCircle, Container, ChevronDown, ChevronUp, ChevronRight, Terminal, Archive, Plus, PlusCircle, Loader2, Database, Shield, FileText, Settings2, Activity, Package, RefreshCw, EthernetPort, ArrowUpCircle, Info, CheckCircle2, EyeOff, Eye, Trash2, Check, X, AlertTriangle, AlertCircle, Search, Pin, Tag as TagIcon } from 'lucide-react'
+import { Server, Play, Square, Cpu, MemoryStick, HardDrive, Network, Power, RotateCcw, StopCircle, Container, ChevronDown, ChevronUp, ChevronRight, Terminal, Archive, Plus, PlusCircle, Loader2, Database, Shield, FileText, Settings2, Activity, Package, RefreshCw, EthernetPort, ArrowUpCircle, Info, CheckCircle2, EyeOff, Eye, Trash2, Check, X, AlertTriangle, AlertCircle, Search, Pin, Tag as TagIcon, Monitor } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { Checkbox } from "./ui/checkbox"
 import { Switch } from "./ui/switch"
@@ -22,6 +22,7 @@ import { Label } from "./ui/label"
 import useSWR, { mutate as revalidate } from "swr"
 import { MetricsView } from "./metrics-dialog"
 import { LxcTerminalModal } from "./lxc-terminal-modal"
+import { VmConsoleModal } from "./vm-console"
 import { LxcRemoveDialog } from "./lxc-remove-dialog"
 import lxcFooterStyles from "./lxc-footer.module.css"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
@@ -984,6 +985,8 @@ export function VirtualMachines() {
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [terminalVmid, setTerminalVmid] = useState<number | null>(null)
   const [terminalVmName, setTerminalVmName] = useState<string>("")
+  // The noVNC console of a QEMU VM (vm-console.tsx).
+  const [vmConsole, setVmConsole] = useState<{ vmid: number; name: string } | null>(null)
   const [vmConfigs, setVmConfigs] = useState<Record<number, string>>({})
   const [currentView, setCurrentView] = useState<"main" | "metrics">("main")
   const [showAdditionalInfo, setShowAdditionalInfo] = useState(false)
@@ -4002,7 +4005,7 @@ export function VirtualMachines() {
           // user tapped the terminal's Close button and got kicked
           // all the way back to the guest list.
           if (open) return
-          if (applyOpen || terminalOpen || ociAction || removeLxcOpen) return
+          if (applyOpen || terminalOpen || vmConsole || ociAction || removeLxcOpen) return
           setSelectedVM(null)
           setControlWarning(null)
           setVMDetails(null)
@@ -4037,10 +4040,10 @@ export function VirtualMachines() {
           // remaining vectors (mobile tap slop reaching the parent's
           // scrim, ESC not consumed by the child) at the DOM level.
           onInteractOutside={(e) => {
-            if (applyOpen || terminalOpen || ociAction) e.preventDefault()
+            if (applyOpen || terminalOpen || vmConsole || ociAction) e.preventDefault()
           }}
           onEscapeKeyDown={(e) => {
-            if (applyOpen || terminalOpen || ociAction) e.preventDefault()
+            if (applyOpen || terminalOpen || vmConsole || ociAction) e.preventDefault()
           }}
         >
           {currentView === "main" ? (
@@ -7875,6 +7878,7 @@ export function VirtualMachines() {
                 )}
                 {(capabilities.guests || capabilities.terminal || capabilities.admin) && (() => {
                   const hasTerminal = selectedVM?.type === "lxc" && selectedVM?.status === "running" && capabilities.terminal
+                  const hasConsole = selectedVM?.type !== "lxc" && selectedVM?.status === "running" && capabilities.terminal
                   const controls = capabilities.guests
                   const canRemove = capabilities.admin && selectedVM?.type === "lxc"
                   const showRemovalHint = canRemove && selectedVM?.status === "running"
@@ -7884,7 +7888,19 @@ export function VirtualMachines() {
                   return (
                     <>
                     <div aria-busy={controlLoading} className={selectedVM?.type === "lxc"
-                      ? lxcFooterStyles.actions : "grid grid-cols-4 gap-2 sm:gap-3"}>
+                      ? lxcFooterStyles.actions
+                      : cn("grid gap-2 sm:gap-3", hasConsole && controls ? "grid-cols-5" : "grid-cols-4")}>
+                      {hasConsole && (
+                        <Button
+                          className="w-full bg-zinc-600/20 border border-zinc-600/50 text-zinc-300 hover:bg-zinc-600/30"
+                          aria-label={t("vmConsole.button")}
+                          title={t("vmConsole.button")}
+                          onClick={() => selectedVM && setVmConsole({ vmid: selectedVM.vmid, name: selectedVM.name })}
+                        >
+                          <Monitor className="h-4 w-4 sm:mr-2" aria-hidden="true" />
+                          <span className="hidden sm:inline">{t("vmConsole.button")}</span>
+                        </Button>
+                      )}
                       {hasTerminal && (
                         <Button
                           className="w-full bg-zinc-600/20 border border-zinc-600/50 text-zinc-300 hover:bg-zinc-600/30"
@@ -8272,6 +8288,15 @@ export function VirtualMachines() {
           }}
           vmid={terminalVmid}
           vmName={terminalVmName}
+        />
+      )}
+
+      {vmConsole !== null && (
+        <VmConsoleModal
+          open
+          onClose={() => setVmConsole(null)}
+          vmid={vmConsole.vmid}
+          vmName={vmConsole.name}
         />
       )}
 

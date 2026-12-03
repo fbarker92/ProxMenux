@@ -6005,6 +6005,44 @@
       "upload": "Caricamento"
     }
   },
+  "vmConsole": {
+    "button": "Console",
+    "title": "Console: {name} (ID: {id})",
+    "description": "Lo schermo, la tastiera e il mouse della VM.",
+    "connecting": "Connessione al display della VM…",
+    "disconnected": "La console è disconnessa.",
+    "reconnect": "Riconnetti",
+    "keys": "Tasti",
+    "sendKeys": "Invia tasti",
+    "typeClipboard": "Digita il testo degli appunti",
+    "scaleFit": "Adatta",
+    "scaleNone": "1:1",
+    "scaleFitHint": "Lo schermo è adattato alla finestra. Fai clic per mostrarlo a dimensione reale.",
+    "scaleNoneHint": "Lo schermo è mostrato a dimensione reale. Fai clic per adattarlo alla finestra.",
+    "newTab": "Nuova scheda",
+    "newTabHint": "Apri la console in una scheda dedicata",
+    "fullscreen": "Schermo intero",
+    "exitFullscreen": "Esci da schermo intero",
+    "fullscreenUnavailable": "Questo browser non consente lo schermo intero qui.",
+    "spiceHint": "Scarica un file .vv per virt-viewer (remote-viewer)",
+    "spiceFailed": "Impossibile creare il file SPICE: {message}",
+    "serialDisplay": "Questa VM mostra il suo display su un terminale seriale, quindi questa console può restare vuota.",
+    "noDisplay": "Questa VM non ha un dispositivo video, quindi questa console resta vuota.",
+    "noPermission": "Il tuo profilo non può aprire console.",
+    "errors": {
+      "not_running": "La VM non è in esecuzione.",
+      "not_found": "La VM non esiste più.",
+      "not_a_vm": "Questo guest non è una macchina virtuale.",
+      "node_offline": "Il nodo di questa VM è offline.",
+      "node_unreachable": "Il nodo di questa VM non è raggiungibile.",
+      "cluster_state_unavailable": "Impossibile leggere lo stato del cluster.",
+      "proxmox_unavailable": "Proxmox non ha risposto.",
+      "proxmox_refused": "Proxmox ha rifiutato: {detail}",
+      "invalid_proxy": "L'indirizzo di questa pagina non consente di raggiungere SPICE.",
+      "lost": "La connessione alla console si è interrotta.",
+      "authFailed": "La console ha rifiutato la sua password monouso."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminale: {name} (ID: {id})",
     "errors": {

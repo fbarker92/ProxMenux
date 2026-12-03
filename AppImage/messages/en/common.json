@@ -6442,6 +6442,44 @@
       "upload": "Upload"
     }
   },
+  "vmConsole": {
+    "button": "Console",
+    "title": "Console: {name} (ID: {id})",
+    "description": "The VM's screen, keyboard and mouse.",
+    "connecting": "Connecting to the VM's display…",
+    "disconnected": "The console is disconnected.",
+    "reconnect": "Reconnect",
+    "keys": "Keys",
+    "sendKeys": "Send keys",
+    "typeClipboard": "Type text from clipboard",
+    "scaleFit": "Fit",
+    "scaleNone": "1:1",
+    "scaleFitHint": "The screen is scaled to the window. Click to show it at its actual size.",
+    "scaleNoneHint": "The screen is shown at its actual size. Click to scale it to the window.",
+    "newTab": "New tab",
+    "newTabHint": "Open the console on a tab of its own",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "fullscreenUnavailable": "This browser does not allow full screen here.",
+    "spiceHint": "Download a .vv file for virt-viewer (remote-viewer)",
+    "spiceFailed": "The SPICE file could not be created: {message}",
+    "serialDisplay": "This VM shows its display on a serial terminal, so this console may stay blank.",
+    "noDisplay": "This VM has no display device, so this console stays blank.",
+    "noPermission": "Your profile cannot open consoles.",
+    "errors": {
+      "not_running": "The VM is not running.",
+      "not_found": "The VM no longer exists.",
+      "not_a_vm": "This guest is not a virtual machine.",
+      "node_offline": "The node this VM runs on is offline.",
+      "node_unreachable": "The node this VM runs on cannot be reached.",
+      "cluster_state_unavailable": "The cluster's state could not be read.",
+      "proxmox_unavailable": "Proxmox did not answer.",
+      "proxmox_refused": "Proxmox refused: {detail}",
+      "invalid_proxy": "The address of this page cannot be used to reach SPICE.",
+      "lost": "The connection to the console was lost.",
+      "authFailed": "The console refused its one-time password."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminal: {name} (ID: {id})",
     "errors": {

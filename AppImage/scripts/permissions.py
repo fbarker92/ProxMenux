@@ -218,6 +218,8 @@ _ACTION = {
     # VMs, LXC and their apps.
     "/api/vms/<int:vmid>/remove": "admin",
     "/api/vms/<int:vmid>/disable-removal-protection": "admin",
+    # The console of a VM is a terminal of its own.
+    "/api/vms/<int:vmid>/console/": "terminal",
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
     "/api/oci/installed/": "guests",

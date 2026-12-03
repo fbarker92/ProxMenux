@@ -6158,6 +6158,44 @@
       "upload": "Subir"
     }
   },
+  "vmConsole": {
+    "button": "Consola",
+    "title": "Consola: {name} (ID: {id})",
+    "description": "La pantalla, el teclado y el ratón de la VM.",
+    "connecting": "Conectando con la pantalla de la VM…",
+    "disconnected": "La consola está desconectada.",
+    "reconnect": "Reconectar",
+    "keys": "Teclas",
+    "sendKeys": "Enviar teclas",
+    "typeClipboard": "Escribir texto del portapapeles",
+    "scaleFit": "Ajustar",
+    "scaleNone": "1:1",
+    "scaleFitHint": "La pantalla se ajusta a la ventana. Haz clic para verla a su tamaño real.",
+    "scaleNoneHint": "La pantalla se muestra a su tamaño real. Haz clic para ajustarla a la ventana.",
+    "newTab": "Nueva pestaña",
+    "newTabHint": "Abrir la consola en una pestaña propia",
+    "fullscreen": "Pantalla completa",
+    "exitFullscreen": "Salir de pantalla completa",
+    "fullscreenUnavailable": "Este navegador no permite la pantalla completa aquí.",
+    "spiceHint": "Descargar un archivo .vv para virt-viewer (remote-viewer)",
+    "spiceFailed": "No se pudo crear el archivo SPICE: {message}",
+    "serialDisplay": "Esta VM muestra su pantalla en un terminal serie, por lo que esta consola puede quedar en blanco.",
+    "noDisplay": "Esta VM no tiene dispositivo de pantalla, por lo que esta consola queda en blanco.",
+    "noPermission": "Tu perfil no puede abrir consolas.",
+    "errors": {
+      "not_running": "La VM no está en ejecución.",
+      "not_found": "La VM ya no existe.",
+      "not_a_vm": "Este invitado no es una máquina virtual.",
+      "node_offline": "El nodo de esta VM está desconectado.",
+      "node_unreachable": "No se puede alcanzar el nodo de esta VM.",
+      "cluster_state_unavailable": "No se pudo leer el estado del clúster.",
+      "proxmox_unavailable": "Proxmox no respondió.",
+      "proxmox_refused": "Proxmox lo rechazó: {detail}",
+      "invalid_proxy": "La dirección de esta página no sirve para llegar a SPICE.",
+      "lost": "Se perdió la conexión con la consola.",
+      "authFailed": "La consola rechazó su contraseña de un solo uso."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminal: {name} (ID: {id})",
     "errors": {

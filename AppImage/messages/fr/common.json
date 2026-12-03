@@ -6005,6 +6005,44 @@
       "upload": "Émission"
     }
   },
+  "vmConsole": {
+    "button": "Console",
+    "title": "Console : {name} (ID : {id})",
+    "description": "L'écran, le clavier et la souris de la VM.",
+    "connecting": "Connexion à l'affichage de la VM…",
+    "disconnected": "La console est déconnectée.",
+    "reconnect": "Reconnecter",
+    "keys": "Touches",
+    "sendKeys": "Envoyer des touches",
+    "typeClipboard": "Taper le texte du presse-papiers",
+    "scaleFit": "Ajuster",
+    "scaleNone": "1:1",
+    "scaleFitHint": "L'écran est ajusté à la fenêtre. Cliquez pour l'afficher à sa taille réelle.",
+    "scaleNoneHint": "L'écran est affiché à sa taille réelle. Cliquez pour l'ajuster à la fenêtre.",
+    "newTab": "Nouvel onglet",
+    "newTabHint": "Ouvrir la console dans son propre onglet",
+    "fullscreen": "Plein écran",
+    "exitFullscreen": "Quitter le plein écran",
+    "fullscreenUnavailable": "Ce navigateur n'autorise pas le plein écran ici.",
+    "spiceHint": "Télécharger un fichier .vv pour virt-viewer (remote-viewer)",
+    "spiceFailed": "Le fichier SPICE n'a pas pu être créé : {message}",
+    "serialDisplay": "Cette VM affiche son écran sur un terminal série, cette console peut donc rester vide.",
+    "noDisplay": "Cette VM n'a pas de périphérique d'affichage, cette console reste donc vide.",
+    "noPermission": "Votre profil ne peut pas ouvrir de consoles.",
+    "errors": {
+      "not_running": "La VM n'est pas en cours d'exécution.",
+      "not_found": "La VM n'existe plus.",
+      "not_a_vm": "Cet invité n'est pas une machine virtuelle.",
+      "node_offline": "Le nœud de cette VM est hors ligne.",
+      "node_unreachable": "Le nœud de cette VM est injoignable.",
+      "cluster_state_unavailable": "L'état du cluster n'a pas pu être lu.",
+      "proxmox_unavailable": "Proxmox n'a pas répondu.",
+      "proxmox_refused": "Proxmox a refusé : {detail}",
+      "invalid_proxy": "L'adresse de cette page ne permet pas d'atteindre SPICE.",
+      "lost": "La connexion à la console a été perdue.",
+      "authFailed": "La console a refusé son mot de passe à usage unique."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminal : {name} (ID : {id})",
     "errors": {

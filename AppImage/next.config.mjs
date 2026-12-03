@@ -31,6 +31,12 @@ const nextConfig = {
         net: false,
         tls: false,
       };
+      // noVNC (the VM console) awaits at the top level of a module; every
+      // browser that runs it has async functions.
+      config.output.environment = {
+        ...config.output.environment,
+        asyncFunction: true,
+      };
     }
     return config;
   },

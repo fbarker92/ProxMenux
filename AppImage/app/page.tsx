@@ -9,6 +9,8 @@ import { completeOIDCLogin } from "../lib/oidc-login"
 import { AccessProvider, FULL_ACCESS, withAreas, type AccessMode, type Capabilities } from "../lib/access"
 import { adoptPveSession } from "../components/pve-login"
 import { useT } from "../lib/i18n/provider"
+import { VmConsolePage } from "../components/vm-console"
+import { consoleFromLocation } from "../lib/vm-console"
 
 export default function Home() {
   const t = useT()
@@ -36,7 +38,11 @@ export default function Home() {
     pbs: false,
   })
 
+  // Read once on mount: the static export renders without a location.
+  const [consoleTab, setConsoleTab] = useState<{ vmid: number; name: string } | null>(null)
+
   useEffect(() => {
+    setConsoleTab(consoleFromLocation())
     checkAuthStatus()
   }, [])
 
@@ -194,6 +200,22 @@ export default function Home() {
 
   if (authStatus.authEnabled && !authStatus.authenticated) {
     return <Login onLogin={handleLoginSuccess} pveAuth={authStatus.pveAuth} localAccount={authStatus.localAccount} pbs={authStatus.pbs} />
+  }
+
+  // A VM console opened on a tab of its own fills the tab instead of the
+  // dashboard (components/vm-console.tsx).
+  if (consoleTab) {
+    return (
+      <AccessProvider value={{ mode: authStatus.accessMode, capabilities: authStatus.capabilities }}>
+        {authStatus.capabilities.terminal && !authStatus.pbs
+          ? <VmConsolePage vmid={consoleTab.vmid} vmName={consoleTab.name} />
+          : (
+            <div className="min-h-screen bg-background flex items-center justify-center p-6">
+              <p className="text-sm text-muted-foreground">{t("vmConsole.noPermission")}</p>
+            </div>
+          )}
+      </AccessProvider>
+    )
   }
 
   return (

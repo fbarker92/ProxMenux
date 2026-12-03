@@ -6005,6 +6005,44 @@
       "upload": "Hochladen"
     }
   },
+  "vmConsole": {
+    "button": "Konsole",
+    "title": "Konsole: {name} (ID: {id})",
+    "description": "Bildschirm, Tastatur und Maus der VM.",
+    "connecting": "Verbindung zur Anzeige der VM wird hergestellt…",
+    "disconnected": "Die Konsole ist getrennt.",
+    "reconnect": "Neu verbinden",
+    "keys": "Tasten",
+    "sendKeys": "Tasten senden",
+    "typeClipboard": "Text aus der Zwischenablage tippen",
+    "scaleFit": "Anpassen",
+    "scaleNone": "1:1",
+    "scaleFitHint": "Der Bildschirm ist an das Fenster angepasst. Klicken, um ihn in Originalgröße zu zeigen.",
+    "scaleNoneHint": "Der Bildschirm wird in Originalgröße gezeigt. Klicken, um ihn an das Fenster anzupassen.",
+    "newTab": "Neuer Tab",
+    "newTabHint": "Die Konsole in einem eigenen Tab öffnen",
+    "fullscreen": "Vollbild",
+    "exitFullscreen": "Vollbild beenden",
+    "fullscreenUnavailable": "Dieser Browser erlaubt hier kein Vollbild.",
+    "spiceHint": "Eine .vv-Datei für virt-viewer (remote-viewer) herunterladen",
+    "spiceFailed": "Die SPICE-Datei konnte nicht erstellt werden: {message}",
+    "serialDisplay": "Diese VM zeigt ihre Anzeige auf einem seriellen Terminal, daher kann diese Konsole leer bleiben.",
+    "noDisplay": "Diese VM hat kein Anzeigegerät, daher bleibt diese Konsole leer.",
+    "noPermission": "Ihr Profil kann keine Konsolen öffnen.",
+    "errors": {
+      "not_running": "Die VM läuft nicht.",
+      "not_found": "Die VM existiert nicht mehr.",
+      "not_a_vm": "Dieser Gast ist keine virtuelle Maschine.",
+      "node_offline": "Der Knoten dieser VM ist offline.",
+      "node_unreachable": "Der Knoten dieser VM ist nicht erreichbar.",
+      "cluster_state_unavailable": "Der Zustand des Clusters konnte nicht gelesen werden.",
+      "proxmox_unavailable": "Proxmox hat nicht geantwortet.",
+      "proxmox_refused": "Proxmox hat abgelehnt: {detail}",
+      "invalid_proxy": "Die Adresse dieser Seite kann nicht für SPICE verwendet werden.",
+      "lost": "Die Verbindung zur Konsole wurde unterbrochen.",
+      "authFailed": "Die Konsole hat ihr Einmalpasswort abgelehnt."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminal: {name} (ID: {id})",
     "errors": {

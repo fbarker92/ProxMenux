@@ -6156,6 +6156,44 @@
       "upload": "Odoslané"
     }
   },
+  "vmConsole": {
+    "button": "Konzola",
+    "title": "Konzola: {name} (ID: {id})",
+    "description": "Obrazovka, klávesnica a myš VM.",
+    "connecting": "Pripája sa k obrazovke VM…",
+    "disconnected": "Konzola je odpojená.",
+    "reconnect": "Znova pripojiť",
+    "keys": "Klávesy",
+    "sendKeys": "Odoslať klávesy",
+    "typeClipboard": "Napísať text zo schránky",
+    "scaleFit": "Prispôsobiť",
+    "scaleNone": "1:1",
+    "scaleFitHint": "Obrazovka je prispôsobená oknu. Kliknutím ju zobrazíte v skutočnej veľkosti.",
+    "scaleNoneHint": "Obrazovka je zobrazená v skutočnej veľkosti. Kliknutím ju prispôsobíte oknu.",
+    "newTab": "Nová karta",
+    "newTabHint": "Otvoriť konzolu na samostatnej karte",
+    "fullscreen": "Celá obrazovka",
+    "exitFullscreen": "Ukončiť celú obrazovku",
+    "fullscreenUnavailable": "Tento prehliadač tu nepovoľuje celú obrazovku.",
+    "spiceHint": "Stiahnuť súbor .vv pre virt-viewer (remote-viewer)",
+    "spiceFailed": "Súbor SPICE sa nepodarilo vytvoriť: {message}",
+    "serialDisplay": "Táto VM zobrazuje obraz na sériovom termináli, preto môže táto konzola zostať prázdna.",
+    "noDisplay": "Táto VM nemá zobrazovacie zariadenie, preto táto konzola zostáva prázdna.",
+    "noPermission": "Váš profil nemôže otvárať konzoly.",
+    "errors": {
+      "not_running": "VM nie je spustená.",
+      "not_found": "VM už neexistuje.",
+      "not_a_vm": "Tento hosť nie je virtuálny stroj.",
+      "node_offline": "Uzol tejto VM je offline.",
+      "node_unreachable": "Uzol tejto VM je nedostupný.",
+      "cluster_state_unavailable": "Stav klastra sa nepodarilo načítať.",
+      "proxmox_unavailable": "Proxmox neodpovedal.",
+      "proxmox_refused": "Proxmox odmietol: {detail}",
+      "invalid_proxy": "Adresu tejto stránky nemožno použiť na pripojenie k SPICE.",
+      "lost": "Spojenie s konzolou sa prerušilo.",
+      "authFailed": "Konzola odmietla svoje jednorazové heslo."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminál: {name} (ID: {id})",
     "errors": {

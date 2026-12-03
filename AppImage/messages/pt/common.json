@@ -6005,6 +6005,44 @@
       "upload": "Upload"
     }
   },
+  "vmConsole": {
+    "button": "Consola",
+    "title": "Consola: {name} (ID: {id})",
+    "description": "O ecrã, o teclado e o rato da VM.",
+    "connecting": "A ligar ao ecrã da VM…",
+    "disconnected": "A consola está desligada.",
+    "reconnect": "Voltar a ligar",
+    "keys": "Teclas",
+    "sendKeys": "Enviar teclas",
+    "typeClipboard": "Escrever o texto da área de transferência",
+    "scaleFit": "Ajustar",
+    "scaleNone": "1:1",
+    "scaleFitHint": "O ecrã está ajustado à janela. Clique para o ver no tamanho real.",
+    "scaleNoneHint": "O ecrã é mostrado no tamanho real. Clique para o ajustar à janela.",
+    "newTab": "Novo separador",
+    "newTabHint": "Abrir a consola num separador próprio",
+    "fullscreen": "Ecrã inteiro",
+    "exitFullscreen": "Sair do ecrã inteiro",
+    "fullscreenUnavailable": "Este navegador não permite ecrã inteiro aqui.",
+    "spiceHint": "Transferir um ficheiro .vv para o virt-viewer (remote-viewer)",
+    "spiceFailed": "Não foi possível criar o ficheiro SPICE: {message}",
+    "serialDisplay": "Esta VM mostra o ecrã num terminal série, por isso esta consola pode ficar em branco.",
+    "noDisplay": "Esta VM não tem dispositivo de ecrã, por isso esta consola fica em branco.",
+    "noPermission": "O seu perfil não pode abrir consolas.",
+    "errors": {
+      "not_running": "A VM não está em execução.",
+      "not_found": "A VM já não existe.",
+      "not_a_vm": "Este convidado não é uma máquina virtual.",
+      "node_offline": "O nó desta VM está offline.",
+      "node_unreachable": "Não é possível alcançar o nó desta VM.",
+      "cluster_state_unavailable": "Não foi possível ler o estado do cluster.",
+      "proxmox_unavailable": "O Proxmox não respondeu.",
+      "proxmox_refused": "O Proxmox recusou: {detail}",
+      "invalid_proxy": "O endereço desta página não permite chegar ao SPICE.",
+      "lost": "A ligação à consola perdeu-se.",
+      "authFailed": "A consola recusou a sua palavra-passe de utilização única."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminal: {name} (ID: {id})",
     "errors": {

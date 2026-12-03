@@ -6005,6 +6005,44 @@
       "upload": "Ladda upp"
     }
   },
+  "vmConsole": {
+    "button": "Konsol",
+    "title": "Konsol: {name} (ID: {id})",
+    "description": "VM:ens skärm, tangentbord och mus.",
+    "connecting": "Ansluter till VM:ens skärm…",
+    "disconnected": "Konsolen är frånkopplad.",
+    "reconnect": "Anslut igen",
+    "keys": "Tangenter",
+    "sendKeys": "Skicka tangenter",
+    "typeClipboard": "Skriv text från urklipp",
+    "scaleFit": "Anpassa",
+    "scaleNone": "1:1",
+    "scaleFitHint": "Skärmen är anpassad till fönstret. Klicka för att visa den i verklig storlek.",
+    "scaleNoneHint": "Skärmen visas i verklig storlek. Klicka för att anpassa den till fönstret.",
+    "newTab": "Ny flik",
+    "newTabHint": "Öppna konsolen i en egen flik",
+    "fullscreen": "Helskärm",
+    "exitFullscreen": "Avsluta helskärm",
+    "fullscreenUnavailable": "Den här webbläsaren tillåter inte helskärm här.",
+    "spiceHint": "Ladda ner en .vv-fil för virt-viewer (remote-viewer)",
+    "spiceFailed": "SPICE-filen kunde inte skapas: {message}",
+    "serialDisplay": "Den här VM:en visar sin skärm på en seriell terminal, så konsolen kan förbli tom.",
+    "noDisplay": "Den här VM:en har ingen skärmenhet, så konsolen förblir tom.",
+    "noPermission": "Din profil kan inte öppna konsoler.",
+    "errors": {
+      "not_running": "VM:en körs inte.",
+      "not_found": "VM:en finns inte längre.",
+      "not_a_vm": "Den här gästen är ingen virtuell maskin.",
+      "node_offline": "Noden som VM:en körs på är offline.",
+      "node_unreachable": "Noden som VM:en körs på kan inte nås.",
+      "cluster_state_unavailable": "Klustrets tillstånd kunde inte läsas.",
+      "proxmox_unavailable": "Proxmox svarade inte.",
+      "proxmox_refused": "Proxmox vägrade: {detail}",
+      "invalid_proxy": "Den här sidans adress kan inte användas för att nå SPICE.",
+      "lost": "Anslutningen till konsolen bröts.",
+      "authFailed": "Konsolen avvisade sitt engångslösenord."
+    }
+  },
   "lxcTerminal": {
     "title": "Terminal: {name} (ID: {id})",
     "errors": {
