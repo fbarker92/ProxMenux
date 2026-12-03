@@ -291,7 +291,8 @@
     "undo": "Deshacer",
     "copy": "Copiar",
     "copied": "Copiado",
-    "copyToClipboard": "Copiar al portapapeles"
+    "copyToClipboard": "Copiar al portapapeles",
+    "minimize": "Minimizar"
   },
   "navigation": {
     "overview": "General",
@@ -8863,5 +8864,11 @@
       "download_failed": "Proxmox no ha podido descargar la plantilla.",
       "template_checksum_mismatch": "La plantilla descargada no coincide con su suma de comprobación oficial."
     }
+  },
+  "windows": {
+    "taskbar": "Ventanas minimizadas",
+    "restore": "Restaurar {title}",
+    "close": "Cerrar {title}",
+    "untitled": "Ventana"
   }
 }

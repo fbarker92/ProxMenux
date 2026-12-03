@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect, useRef, useCallback } from "react"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogMinimize, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Copy,
   Clipboard,
+  Terminal,
 } from "lucide-react"
 import { copyTerminalSelection, pasteFromClipboard } from "@/lib/terminal-clipboard"
 import {
@@ -913,14 +914,20 @@ export function ScriptTerminalModal({
           // initializeTerminal below own the keyboard from the start.
           onOpenAutoFocus={(e) => e.preventDefault()}
           hideClose
+          taskbarTitle={title}
+          taskbarIcon={Terminal}
         >
           <DialogTitle className="sr-only">{title}</DialogTitle>
 
           <div className="flex items-center gap-2 p-4 border-b">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-lg font-semibold">{title}</h2>
               {description && <p className="text-sm text-muted-foreground">{description}</p>}
             </div>
+            {/* The script keeps running, and its session open, on the taskbar. */}
+            <Button asChild variant="outline" size="sm" className="h-8 shrink-0">
+              <DialogMinimize />
+            </Button>
           </div>
 
           <div className="overflow-hidden relative flex-1">

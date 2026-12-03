@@ -2,12 +2,87 @@
 
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { X } from "lucide-react"
+import { Slot } from "@radix-ui/react-slot"
+import { suppressOthers } from "aria-hidden"
+import { RemoveScroll } from "react-remove-scroll"
+import { Minus, X } from "lucide-react"
 
+import { useWindowActions, useWindowScope, type WindowHandlers, type WindowIcon } from "@/components/window-manager"
 import { useT } from "@/lib/i18n/provider"
 import { cn } from "@/lib/utils"
 
-const Dialog = DialogPrimitive.Root
+// A dialog can be minimised to the taskbar (components/window-manager.tsx)
+// and stay mounted there, so a terminal or a VM console inside it keeps its
+// connection. Radix's modal mode cannot be switched off while the content
+// stays mounted: it traps focus and blocks the page for as long as the
+// dialog is open. So Radix runs every dialog as non-modal, and the modal
+// part (backdrop, scroll lock, the rest of the page made inert) is done
+// here, only while the dialog is shown.
+
+interface DialogWindowState {
+  open: boolean
+  modal: boolean
+  minimized: boolean
+  setMinimized: (minimized: boolean) => void
+  requestClose: () => void
+  title: string
+  setTitle: (title: string) => void
+  titleOwner: React.MutableRefObject<object | null>
+}
+
+const DialogWindowContext = React.createContext<DialogWindowState | null>(null)
+// Whether the minimise button of the content in hand can do anything.
+const CanMinimizeContext = React.createContext(false)
+
+function mergeRefs<T>(...refs: (React.Ref<T> | undefined)[]) {
+  return (node: T | null) => {
+    for (const ref of refs) {
+      if (typeof ref === "function") ref(node)
+      else if (ref) (ref as React.MutableRefObject<T | null>).current = node
+    }
+  }
+}
+
+function Dialog({
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
+  modal = true,
+  children,
+}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
+  const open = openProp ?? uncontrolledOpen
+  const [minimized, setMinimized] = React.useState(false)
+  const [title, setTitle] = React.useState("")
+  const titleOwner = React.useRef<object | null>(null)
+
+  // A dialog closed while minimised opens again in full.
+  if (!open && minimized) setMinimized(false)
+
+  const setOpen = React.useCallback((next: boolean) => {
+    if (openProp === undefined) setUncontrolledOpen(next)
+    onOpenChange?.(next)
+  }, [openProp, onOpenChange])
+
+  const value = React.useMemo<DialogWindowState>(() => ({
+    open,
+    modal,
+    minimized: open && minimized,
+    setMinimized,
+    requestClose: () => setOpen(false),
+    title,
+    setTitle,
+    titleOwner,
+  }), [open, modal, minimized, setOpen, title])
+
+  return (
+    <DialogWindowContext.Provider value={value}>
+      <DialogPrimitive.Root open={open} onOpenChange={setOpen} modal={false}>
+        {children}
+      </DialogPrimitive.Root>
+    </DialogWindowContext.Provider>
+  )
+}
 
 const DialogTrigger = DialogPrimitive.Trigger
 
@@ -15,53 +90,213 @@ const DialogPortal = DialogPrimitive.Portal
 
 const DialogClose = DialogPrimitive.Close
 
+const overlayClass = "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+
+// The backdrop of a shown modal dialog; it keeps the page from scrolling, as
+// Radix's own overlay does, and is hidden while the dialog is minimised.
 const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    className={cn(
-      "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-      className,
-    )}
-    {...props}
-  />
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement> & { scrollShards?: HTMLElement[]; lockScroll?: boolean }
+>(({ className, scrollShards, lockScroll = true, ...props }, ref) => (
+  <RemoveScroll as={Slot} allowPinchZoom enabled={lockScroll} shards={scrollShards}>
+    <div ref={ref} className={cn(overlayClass, className)} {...props} />
+  </RemoveScroll>
 ))
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
+DialogOverlay.displayName = "DialogOverlay"
+
+type OutsideEvent = Parameters<NonNullable<DialogPrimitive.DialogContentProps["onPointerDownOutside"]>>[0]
+type FocusOutsideEvent = Parameters<NonNullable<DialogPrimitive.DialogContentProps["onFocusOutside"]>>[0]
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     hideClose?: boolean
+    /** False keeps the dialog off the taskbar. */
+    minimizable?: boolean
+    /** The taskbar's label; the DialogTitle's text otherwise. */
+    taskbarTitle?: string
+    taskbarIcon?: WindowIcon
   }
->(({ className, children, hideClose, ...props }, ref) => {
+>(({
+  className,
+  children,
+  hideClose,
+  minimizable = true,
+  taskbarTitle,
+  taskbarIcon,
+  onPointerDownOutside,
+  onFocusOutside,
+  onEscapeKeyDown,
+  ...props
+}, ref) => {
   const t = useT()
+  const win = React.useContext(DialogWindowContext)
+  const windows = useWindowActions()
+  const scope = useWindowScope()
+  const id = React.useId()
+  const [contentEl, setContentEl] = React.useState<HTMLDivElement | null>(null)
+  const [overlayEl, setOverlayEl] = React.useState<HTMLDivElement | null>(null)
+  // Stable, or every render would detach and attach the node again.
+  const contentRef = React.useMemo(() => mergeRefs(ref, setContentEl), [ref])
+
+  const open = win?.open ?? false
+  const modal = win?.modal ?? true
+  const minimized = win?.minimized ?? false
+  const shown = open && !minimized
+  const canMinimize = minimizable && !!win && !!windows
+
+  // While shown, the rest of the page is inert: no focus, no pointer, out
+  // of the accessibility tree.
+  React.useEffect(() => {
+    if (!modal || !shown || !contentEl) return
+    return suppressOthers(overlayEl ? [contentEl, overlayEl] : [contentEl])
+  }, [modal, shown, contentEl, overlayEl])
+
+  // The keyboard leaves a dialog being minimised, and comes back with it.
+  const wasMinimized = React.useRef(minimized)
+  React.useLayoutEffect(() => {
+    if (!contentEl || wasMinimized.current === minimized) return
+    wasMinimized.current = minimized
+    if (minimized) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && contentEl.contains(active)) active.blur()
+    } else {
+      contentEl.focus({ preventScroll: true })
+    }
+  }, [minimized, contentEl])
+
+  // The taskbar calls back through stable handlers into the latest props.
+  const latest = React.useRef({ win, onEscapeKeyDown })
+  React.useLayoutEffect(() => {
+    latest.current = { win, onEscapeKeyDown }
+  })
+  const handlers = React.useMemo<WindowHandlers>(() => ({
+    restore: () => latest.current.win?.setMinimized(false),
+    close: () => {
+      latest.current.win?.setMinimized(false)
+      latest.current.win?.requestClose()
+    },
+    escape: () => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true })
+      latest.current.onEscapeKeyDown?.(event)
+      if (!event.defaultPrevented) latest.current.win?.requestClose()
+    },
+  }), [])
+
+  const title = taskbarTitle || win?.title || t("windows.untitled")
+  React.useEffect(() => {
+    if (!windows || !canMinimize || !open) return
+    windows.upsert(id, { title, icon: taskbarIcon, minimized, closable: !hideClose, scope }, handlers)
+  }, [windows, canMinimize, open, id, title, taskbarIcon, minimized, hideClose, scope, handlers])
+  React.useEffect(() => {
+    if (!windows || !canMinimize || !open) return
+    return () => windows.remove(id)
+  }, [windows, canMinimize, open, id])
+
+  const handlePointerDownOutside = (event: OutsideEvent) => {
+    onPointerDownOutside?.(event)
+    if (event.defaultPrevented) return
+    if (minimized) return event.preventDefault()
+    if (!modal) return
+    // A modal dialog closes only on its own backdrop: not on another
+    // dialog, a popover of its own, or a right click.
+    const original = event.detail.originalEvent
+    const rightClick = original.button === 2 || (original.button === 0 && original.ctrlKey)
+    if (rightClick || !overlayEl || event.target !== overlayEl) event.preventDefault()
+  }
+
+  const handleFocusOutside = (event: FocusOutsideEvent) => {
+    onFocusOutside?.(event)
+    if (modal || minimized) event.preventDefault()
+  }
+
+  const handleEscapeKeyDown = (event: KeyboardEvent) => {
+    if (minimized) {
+      event.preventDefault()
+      if (windows) windows.forwardEscape(id)
+      return
+    }
+    onEscapeKeyDown?.(event)
+  }
 
   return (
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        ref={ref}
-        className={cn(
-          "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg",
-          className,
-        )}
-        aria-describedby={props["aria-describedby"] || undefined}
-        {...props}
-      >
-        {children}
-        {!hideClose && (
-          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-            <X className="h-4 w-4" />
-            <span className="sr-only">{t("actions.close")}</span>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Content>
-    </DialogPortal>
+    <>
+      {modal && (
+        <DialogPortal>
+          <DialogOverlay
+            ref={setOverlayEl}
+            data-state={open ? "open" : "closed"}
+            className={minimized ? "hidden" : undefined}
+            lockScroll={shown}
+            scrollShards={contentEl ? [contentEl] : undefined}
+          />
+        </DialogPortal>
+      )}
+      <DialogPortal>
+        <DialogPrimitive.Content
+          ref={contentRef}
+          className={cn(
+            "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] rounded-lg",
+            className,
+            // Kept laid out, so a terminal or a console keeps its size.
+            minimized && "invisible pointer-events-none",
+          )}
+          aria-describedby={props["aria-describedby"] || undefined}
+          aria-hidden={minimized || undefined}
+          data-minimized={minimized || undefined}
+          onPointerDownOutside={handlePointerDownOutside}
+          onFocusOutside={handleFocusOutside}
+          onEscapeKeyDown={handleEscapeKeyDown}
+          {...props}
+        >
+          <CanMinimizeContext.Provider value={canMinimize}>
+            {children}
+            {!hideClose && (
+              <div className="absolute right-4 top-4 flex items-center gap-2">
+                {canMinimize && <DialogMinimize className="rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2" />}
+                <DialogPrimitive.Close className="rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+                  <X className="h-4 w-4" />
+                  <span className="sr-only">{t("actions.close")}</span>
+                </DialogPrimitive.Close>
+              </div>
+            )}
+          </CanMinimizeContext.Provider>
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    </>
   )
 })
 DialogContent.displayName = DialogPrimitive.Content.displayName
+
+/**
+ * Sends the dialog to the taskbar. DialogContent shows one beside its close
+ * button; a dialog with a header of its own (hideClose) places it there.
+ */
+const DialogMinimize = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
+  ({ className, children, onClick, ...props }, ref) => {
+    const t = useT()
+    const win = React.useContext(DialogWindowContext)
+    const canMinimize = React.useContext(CanMinimizeContext)
+    if (!win || !canMinimize) return null
+    return (
+      <button
+        ref={ref}
+        type="button"
+        title={t("actions.minimize")}
+        className={className}
+        onClick={(event) => {
+          onClick?.(event)
+          if (!event.defaultPrevented) win.setMinimized(true)
+        }}
+        {...props}
+      >
+        {children ?? <Minus className="h-4 w-4" />}
+        <span className="sr-only">{t("actions.minimize")}</span>
+      </button>
+    )
+  },
+)
+DialogMinimize.displayName = "DialogMinimize"
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
@@ -76,13 +311,35 @@ DialogFooter.displayName = "DialogFooter"
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title
-    ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
-    {...props}
-  />
-))
+>(({ className, ...props }, ref) => {
+  const win = React.useContext(DialogWindowContext)
+  const node = React.useRef<HTMLHeadingElement | null>(null)
+  const token = React.useRef({})
+  const titleRef = React.useMemo(() => mergeRefs(ref, node), [ref])
+  const owner = win?.titleOwner
+
+  // The first title of a dialog names it on the taskbar.
+  React.useLayoutEffect(() => {
+    if (!win || (win.titleOwner.current && win.titleOwner.current !== token.current)) return
+    win.titleOwner.current = token.current
+    const text = node.current?.textContent?.replace(/\s+/g, " ").trim() ?? ""
+    if (text !== win.title) win.setTitle(text)
+  })
+  React.useEffect(() => {
+    const mine = token.current
+    return () => {
+      if (owner && owner.current === mine) owner.current = null
+    }
+  }, [owner])
+
+  return (
+    <DialogPrimitive.Title
+      ref={titleRef}
+      className={cn("text-lg font-semibold leading-none tracking-tight", className)}
+      {...props}
+    />
+  )
+})
 DialogTitle.displayName = DialogPrimitive.Title.displayName
 
 const DialogDescription = React.forwardRef<
@@ -100,6 +357,7 @@ export {
   DialogClose,
   DialogTrigger,
   DialogContent,
+  DialogMinimize,
   DialogHeader,
   DialogFooter,
   DialogTitle,

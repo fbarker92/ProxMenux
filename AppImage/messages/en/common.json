@@ -575,7 +575,14 @@
     "undo": "Undo",
     "copy": "Copy",
     "copied": "Copied",
-    "copyToClipboard": "Copy to clipboard"
+    "copyToClipboard": "Copy to clipboard",
+    "minimize": "Minimise"
+  },
+  "windows": {
+    "taskbar": "Minimised windows",
+    "restore": "Restore {title}",
+    "close": "Close {title}",
+    "untitled": "Window"
   },
   "navigation": {
     "overview": "Overview",

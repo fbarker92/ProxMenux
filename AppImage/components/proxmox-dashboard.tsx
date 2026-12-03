@@ -6,7 +6,7 @@ import { ProxMenuxMark } from "./proxmenux-mark"
 import useSWR from "swr"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs"
 import { SystemOverview } from "./system-overview"
 import { StorageOverview } from "./storage-overview"
 import { NetworkMetrics } from "./network-metrics"
@@ -28,6 +28,7 @@ import { HealthStatusModal } from "./health-status-modal"
 import { ReleaseNotesModal, useVersionCheck } from "./release-notes-modal"
 import { getApiUrl, fetchApi } from "../lib/api-config"
 import { TerminalPanel } from "./terminal-panel"
+import { KeepAliveTabsContent, WindowManagerProvider, WindowTaskbar, useWindowsInScope } from "./window-manager"
 import { AvatarMenu } from "./avatar-menu"
 import {
   RefreshCw,
@@ -113,12 +114,13 @@ export function ProxmoxDashboard() {
   return <PVEDashboard />
 }
 
+// Minimised dialogs wait on the taskbar across every tab.
 function PVEDashboard() {
-  return <MonitorDashboard product="pve" />
+  return <WindowManagerProvider><MonitorDashboard product="pve" /></WindowManagerProvider>
 }
 
 function PBSDashboard() {
-  return <MonitorDashboard product="pbs" />
+  return <WindowManagerProvider><MonitorDashboard product="pbs" /></WindowManagerProvider>
 }
 
 type Product = "pve" | "pbs"
@@ -186,6 +188,18 @@ function MonitorDashboard({ product }: { product: Product }) {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isServerConnected, setIsServerConnected] = useState(true)
   const [componentKey, setComponentKey] = useState(0)
+  // A tab that holds an open window keeps its key: remounting it on a
+  // refresh would close the window, and a terminal in it with its session.
+  const hasWindows = useWindowsInScope()
+  const heldKeys = useRef(new Map<string, number>())
+  const keyFor = (scope: string) => {
+    if (!hasWindows(scope)) {
+      heldKeys.current.delete(scope)
+      return componentKey
+    }
+    if (!heldKeys.current.has(scope)) heldKeys.current.set(scope, componentKey)
+    return heldKeys.current.get(scope)
+  }
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeTab, setActiveTab] = useState("overview")
   // On first mount, land on whatever the user's custom order says is
@@ -953,46 +967,46 @@ function MonitorDashboard({ product }: { product: Product }) {
               cascade to complete each time. With forceMount, the
               5 s / 59 s refresh intervals keep the data fresh in the
               background — reopening the tab is instant. */}
-          {areas.general && <TabsContent value="overview" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
-            <SystemOverview key={`overview-${componentKey}`} product={product} active={activeTab === "overview"} />
-          </TabsContent>}
+          {areas.general && <KeepAliveTabsContent value="overview" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
+            <SystemOverview key={`overview-${keyFor("overview")}`} product={product} active={activeTab === "overview"} />
+          </KeepAliveTabsContent>}
 
           {isPbs && (
-            <TabsContent value="datastores" className="space-y-4 md:space-y-6 mt-0">
-              <PBSPanel key={`datastores-${componentKey}`} localOnly view="datastores" />
-              <StorageOverview key={`datastore-disks-${componentKey}`} disksOnly />
-            </TabsContent>
+            <KeepAliveTabsContent value="datastores" className="space-y-4 md:space-y-6 mt-0">
+              <PBSPanel key={`datastores-${keyFor("datastores")}`} localOnly view="datastores" />
+              <StorageOverview key={`datastore-disks-${keyFor("datastores")}`} disksOnly />
+            </KeepAliveTabsContent>
           )}
           {isPbs && (
-            <TabsContent value="pbs-tasks" className="space-y-4 md:space-y-6 mt-0">
-              <PBSPanel key={`pbs-tasks-${componentKey}`} localOnly view="tasks" />
-            </TabsContent>
+            <KeepAliveTabsContent value="pbs-tasks" className="space-y-4 md:space-y-6 mt-0">
+              <PBSPanel key={`pbs-tasks-${keyFor("pbs-tasks")}`} localOnly view="tasks" />
+            </KeepAliveTabsContent>
           )}
           {isPbs && <>
-            <TabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
-              <NetworkMetrics key={`network-${componentKey}`} />
-            </TabsContent>
-            <TabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
-              <Hardware key={`hardware-${componentKey}`} />
-            </TabsContent>
+            <KeepAliveTabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
+              <NetworkMetrics key={`network-${keyFor("network")}`} />
+            </KeepAliveTabsContent>
+            <KeepAliveTabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
+              <Hardware key={`hardware-${keyFor("hardware")}`} />
+            </KeepAliveTabsContent>
           </>}
 
           {!isPbs && <>
-          <TabsContent value="apps" className="space-y-4 md:space-y-6 mt-0">
-            <AppsDashboard key={`apps-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="apps" className="space-y-4 md:space-y-6 mt-0">
+            <AppsDashboard key={`apps-${keyFor("apps")}`} />
+          </KeepAliveTabsContent>
 
-          <TabsContent value="catalog" className="space-y-4 md:space-y-6 mt-0">
-            <CatalogTab key={`catalog-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="catalog" className="space-y-4 md:space-y-6 mt-0">
+            <CatalogTab key={`catalog-${keyFor("catalog")}`} />
+          </KeepAliveTabsContent>
 
-          <TabsContent value="storage" className="space-y-4 md:space-y-6 mt-0">
-            <StorageOverview key={`storage-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="storage" className="space-y-4 md:space-y-6 mt-0">
+            <StorageOverview key={`storage-${keyFor("storage")}`} />
+          </KeepAliveTabsContent>
 
-          <TabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
-            <NetworkMetrics key={`network-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
+            <NetworkMetrics key={`network-${keyFor("network")}`} />
+          </KeepAliveTabsContent>
 
           {/* forceMount so the modal-data prefetcher (inside VirtualMachines)
               starts warming caches from the moment the dashboard loads,
@@ -1000,56 +1014,56 @@ function MonitorDashboard({ product }: { product: Product }) {
               visually hidden with data-attribute selector when the tab
               is inactive — mount cost is ~zero (no polling loop that
               other components run). */}
-          {areas.guests && <TabsContent value="vms" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
-            <VirtualMachines key={`vms-${componentKey}`} />
-          </TabsContent>}
+          {areas.guests && <KeepAliveTabsContent value="vms" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
+            <VirtualMachines key={`vms-${keyFor("vms")}`} />
+          </KeepAliveTabsContent>}
 
-          <TabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
-            <Hardware key={`hardware-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
+            <Hardware key={`hardware-${keyFor("hardware")}`} />
+          </KeepAliveTabsContent>
           </>}
 
-          <TabsContent value="logs" className="space-y-4 md:space-y-6 mt-0">
-            <SystemLogs key={`logs-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="logs" className="space-y-4 md:space-y-6 mt-0">
+            <SystemLogs key={`logs-${keyFor("logs")}`} />
+          </KeepAliveTabsContent>
 
           {!isPbs && <>
-          <TabsContent value="audit" className="space-y-4 md:space-y-6 mt-0">
-            <AuditReport key={`audit-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="audit" className="space-y-4 md:space-y-6 mt-0">
+            <AuditReport key={`audit-${keyFor("audit")}`} />
+          </KeepAliveTabsContent>
 
-          <TabsContent value="backup" className="space-y-4 md:space-y-6 mt-0">
-            <BackupTab key={`backup-${componentKey}`} />
-          </TabsContent>
+          <KeepAliveTabsContent value="backup" className="space-y-4 md:space-y-6 mt-0">
+            <BackupTab key={`backup-${keyFor("backup")}`} />
+          </KeepAliveTabsContent>
           </>}
 
           {capabilities.terminal && (
-            <TabsContent value="terminal" className="mt-0">
-              <TerminalPanel key={`terminal-${componentKey}`} />
-            </TabsContent>
+            <KeepAliveTabsContent value="terminal" className="mt-0">
+              <TerminalPanel key={`terminal-${keyFor("terminal")}`} />
+            </KeepAliveTabsContent>
           )}
 
-          <TabsContent value="security" className="space-y-4 md:space-y-6 mt-0">
-            <Security key={`security-${componentKey}`} hostType={product} />
-          </TabsContent>
+          <KeepAliveTabsContent value="security" className="space-y-4 md:space-y-6 mt-0">
+            <Security key={`security-${keyFor("security")}`} hostType={product} />
+          </KeepAliveTabsContent>
 
           {/* Profile tab — not surfaced in the top tabs nav. The only
               entry point is the avatar dropdown in the header (View
               profile). v1.2.2 Fase 2. */}
-          <TabsContent value="profile" className="space-y-4 md:space-y-6 mt-0">
+          <KeepAliveTabsContent value="profile" className="space-y-4 md:space-y-6 mt-0">
             <Profile
-              key={`profile-${componentKey}`}
+              key={`profile-${keyFor("profile")}`}
               onOpenSecurity={() => setActiveTab("security")}
             />
-          </TabsContent>
+          </KeepAliveTabsContent>
 
-          <TabsContent value="settings" className="space-y-4 md:space-y-6 mt-0">
+          <KeepAliveTabsContent value="settings" className="space-y-4 md:space-y-6 mt-0">
             <Settings />
-          </TabsContent>
+          </KeepAliveTabsContent>
 
-          <TabsContent value="about" className="space-y-4 md:space-y-6 mt-0">
+          <KeepAliveTabsContent value="about" className="space-y-4 md:space-y-6 mt-0">
             <About />
-          </TabsContent>
+          </KeepAliveTabsContent>
         </Tabs>
 
         <footer className="mt-8 md:mt-12 pt-4 md:pt-6 border-t border-border text-center text-xs md:text-sm text-muted-foreground">
@@ -1068,6 +1082,7 @@ function MonitorDashboard({ product }: { product: Product }) {
       </div>
 
       <HealthStatusModal open={showHealthModal} onOpenChange={setShowHealthModal} getApiUrl={getApiUrl} />
+      <WindowTaskbar />
     </div>
   )
 }

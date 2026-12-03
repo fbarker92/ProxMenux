@@ -138,7 +138,8 @@
     "undo": "Annulla",
     "copy": "Copia",
     "copied": "Copiato",
-    "copyToClipboard": "Copia negli appunti"
+    "copyToClipboard": "Copia negli appunti",
+    "minimize": "Riduci a icona"
   },
   "navigation": {
     "overview": "Panoramica",
@@ -8863,5 +8864,11 @@
     "hideLog": "Nascondi il registro",
     "logUnavailable": "Il registro non è ancora disponibile.",
     "prepareHelp": "Prima del primo avvio vengono modificate due unità systemd note del modello: il certificato viene rigenerato dopo ssl-cert e l'attesa della rete viene saltata quando il contenitore non ha rete. Nel contenitore non viene installato né eseguito nulla."
+  },
+  "windows": {
+    "taskbar": "Finestre ridotte a icona",
+    "restore": "Ripristina {title}",
+    "close": "Chiudi {title}",
+    "untitled": "Finestra"
   }
 }

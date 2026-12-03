@@ -289,7 +289,8 @@
     "undo": "Vrátiť späť",
     "copy": "Kopírovať",
     "copied": "Skopírované",
-    "copyToClipboard": "Skopírovať do schránky"
+    "copyToClipboard": "Skopírovať do schránky",
+    "minimize": "Minimalizovať"
   },
   "navigation": {
     "overview": "Prehľad",
@@ -8862,5 +8863,11 @@
     "subjectName": "Meno (voliteľné)",
     "addSubject": "Pridať identifikátor",
     "removeSubject": "Odstrániť"
+  },
+  "windows": {
+    "taskbar": "Minimalizované okná",
+    "restore": "Obnoviť {title}",
+    "close": "Zavrieť {title}",
+    "untitled": "Okno"
   }
 }

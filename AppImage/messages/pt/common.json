@@ -138,7 +138,8 @@
     "undo": "Desfazer",
     "copy": "Cópia",
     "copied": "Copiado",
-    "copyToClipboard": "Copiar para a área de transferência"
+    "copyToClipboard": "Copiar para a área de transferência",
+    "minimize": "Minimizar"
   },
   "navigation": {
     "overview": "Visão geral",
@@ -8863,5 +8864,11 @@
     "hideLog": "Ocultar registro",
     "logUnavailable": "O log ainda não está disponível.",
     "prepareHelp": "Antes da primeira inicialização, duas unidades systemd conhecidas do modelo são ajustadas: o certificado é regenerado após ssl-cert e a espera pela rede é ignorada quando o contêiner não tem rede. Nada é instalado nem executado dentro do contêiner."
+  },
+  "windows": {
+    "taskbar": "Janelas minimizadas",
+    "restore": "Restaurar {title}",
+    "close": "Fechar {title}",
+    "untitled": "Janela"
   }
 }

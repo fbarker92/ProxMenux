@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogMinimize, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import {
   Activity,
@@ -573,6 +573,8 @@ export function LxcTerminalModal({
         className="max-w-4xl w-[95vw] p-0 gap-0 bg-black border-border overflow-hidden flex flex-col"
         style={{ height: `${modalHeight}px` }}
         hideClose
+        taskbarTitle={t("lxcTerminal.title", { name: vmName, id: vmid })}
+        taskbarIcon={Terminal}
       >
         {/* Resize bar */}
         <div
@@ -609,6 +611,15 @@ export function LxcTerminalModal({
             >
               <Trash2 className="h-4 w-4" />
               <span className="hidden sm:inline">{t("terminal.clear")}</span>
+            </Button>
+            {/* The shell keeps its session on the taskbar. */}
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 gap-2 bg-zinc-600/20 hover:bg-zinc-600/30 border-zinc-600/50 text-zinc-300"
+            >
+              <DialogMinimize />
             </Button>
           </div>
         </div>

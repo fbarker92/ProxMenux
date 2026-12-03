@@ -29,7 +29,7 @@ import {
   Scaling,
   X,
 } from "lucide-react"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogMinimize, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -528,6 +528,8 @@ export function VmConsoleModal({ open, onClose, vmid, vmName }: {
           ? { height: `${dialogHeight}px` }
           : { height: `${dialogHeight}px`, width: `${dialogWidth}px`, maxWidth: "95vw" }}
         hideClose
+        taskbarTitle={t("vmConsole.title", { name: vmName, id: vmid })}
+        taskbarIcon={MonitorPlay}
         // Escape belongs to the VM while its screen has the keyboard.
         onEscapeKeyDown={(e) => {
           if (c.screenRef.current?.contains(document.activeElement)) e.preventDefault()
@@ -546,12 +548,16 @@ export function VmConsoleModal({ open, onClose, vmid, vmName }: {
           <DialogTitle className="truncate text-sm font-medium text-white">
             {t("vmConsole.title", { name: vmName, id: vmid })}
           </DialogTitle>
-          <ConsoleActions console={c} vmid={vmid} onNotice={setNotice} extra={
+          <ConsoleActions console={c} vmid={vmid} onNotice={setNotice} extra={<>
             <Button onClick={openInNewTab} variant="outline" size="sm" className={zincButton} title={t("vmConsole.newTabHint")}>
               <ExternalLink className="h-4 w-4" />
               <span className="hidden sm:inline">{t("vmConsole.newTab")}</span>
             </Button>
-          } />
+            {/* The console keeps its connection on the taskbar. */}
+            <Button asChild variant="outline" size="sm" className={zincButton}>
+              <DialogMinimize />
+            </Button>
+          </>} />
         </div>
 
         <ConsoleScreen console={c} notice={notice} boxRef={screenBoxRef} />

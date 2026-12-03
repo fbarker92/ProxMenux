@@ -3995,17 +3995,14 @@ export function VirtualMachines() {
       <Dialog
         open={!!selectedVM}
         onOpenChange={(open) => {
-          // Radix fires `onOpenChange(false)` for backdrop clicks,
-          // ESC keys AND — critically on mobile — pointer events
-          // that bubbled from a nested Dialog (script terminal,
-          // LXC terminal). When any of those children is on top
-          // we swallow the parent-close request; closing the child
-          // must not chain-close the LXC/VM modal underneath.
-          // Reported after applying an update from a phone: the
-          // user tapped the terminal's Close button and got kicked
-          // all the way back to the guest list.
+          // A terminal or console opened from here can be minimised to
+          // the taskbar and outlive this modal, so its being open no
+          // longer holds this one open. Nothing from a dialog on top can
+          // close this one by accident: a dialog closes only on its own
+          // backdrop, and Escape reaches only the dialog on top
+          // (components/ui/dialog.tsx).
           if (open) return
-          if (applyOpen || terminalOpen || vmConsole || ociAction || removeLxcOpen) return
+          if (removeLxcOpen) return
           setSelectedVM(null)
           setControlWarning(null)
           setVMDetails(null)
@@ -4033,18 +4030,8 @@ export function VirtualMachines() {
               : "h-[85vh] sm:h-[85vh] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-40px)]"
           }`}
           key={selectedVM?.vmid || "no-vm"}
-          // Belt and braces: while a nested terminal Dialog is on
-          // top, ignore backdrop clicks and ESC entirely on THIS
-          // parent Dialog. onOpenChange above already guards against
-          // the child-bubble path; these two guards close the
-          // remaining vectors (mobile tap slop reaching the parent's
-          // scrim, ESC not consumed by the child) at the DOM level.
-          onInteractOutside={(e) => {
-            if (applyOpen || terminalOpen || vmConsole || ociAction) e.preventDefault()
-          }}
-          onEscapeKeyDown={(e) => {
-            if (applyOpen || terminalOpen || vmConsole || ociAction) e.preventDefault()
-          }}
+          taskbarTitle={selectedVM ? `${selectedVM.name} (${selectedVM.vmid})` : undefined}
+          taskbarIcon={Server}
         >
           {currentView === "main" ? (
             <>
