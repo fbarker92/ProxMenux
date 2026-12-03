@@ -115,6 +115,7 @@ function useVncConsole(vmid: number, active: boolean) {
   useEffect(() => {
     if (!active) return
     let cancelled = false
+    let ended = false
     let rfb: RFB | null = null
     let socket: WebSocket | null = null
     setStatus("connecting")
@@ -163,6 +164,7 @@ function useVncConsole(vmid: number, active: boolean) {
         fail(reason || tRef.current("vmConsole.errors.authFailed"))
       })
       client.addEventListener("disconnect", (event) => {
+        ended = true
         if (rfbRef.current === client) rfbRef.current = null
         if (cancelled) return
         const clean = (event as CustomEvent<{ clean?: boolean }>).detail?.clean
@@ -177,7 +179,8 @@ function useVncConsole(vmid: number, active: boolean) {
       cancelled = true
       if (rfbRef.current === rfb) rfbRef.current = null
       try {
-        rfb?.disconnect()
+        // An RFB client that already disconnected refuses a second one.
+        if (!ended) rfb?.disconnect()
       } catch {
         // Already closed.
       }

@@ -153,6 +153,38 @@ class Bridge(unittest.TestCase):
         ws = FakeSocket([])
         self.assertEqual(vm_console.bridge(ws, proc), "VM 100 not running")
 
+    def test_a_large_frame_arrives_whole_when_the_socket_takes_part_of_each_send(self):
+        from wsproto.connection import Connection, ConnectionType
+        from wsproto.events import BytesMessage
+
+        class HalfSocket:
+            """A socket whose buffer takes half of each send(), as a busy one may."""
+            def __init__(self):
+                self.wire = b""
+
+            def send(self, data):
+                taken = data[:max(1, len(data) // 2)]
+                self.wire += taken
+                return len(taken)
+
+            def sendall(self, data):
+                self.wire += data
+
+        class Server:
+            connected = True
+
+            def __init__(self):
+                self.ws = Connection(ConnectionType.SERVER)
+                self.sock = HalfSocket()
+
+        payload = bytes(range(256)) * 256   # a 64 KiB framebuffer update
+        server = Server()
+        vm_console.binary_sender(server)(payload)
+        client = Connection(ConnectionType.CLIENT)
+        client.receive_data(server.sock.wire)
+        received = b"".join(e.data for e in client.events() if isinstance(e, BytesMessage))
+        self.assertEqual(received, payload)
+
     def test_a_close_reason_fits_a_close_frame(self):
         self.assertLessEqual(len(vm_console.close_reason("é" * 200).encode()), 123)
 

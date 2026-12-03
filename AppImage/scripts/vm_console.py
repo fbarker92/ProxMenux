@@ -223,10 +223,31 @@ def _write_all(fd: int, data: bytes) -> None:
         view = view[written:]
 
 
+def binary_sender(ws):
+    """A send for whole binary frames. simple_websocket's own send() writes a
+    frame with one socket.send(), which may take only part of it: a terminal's
+    small messages always fit, but a 64 KiB framebuffer update loses its tail
+    and the browser reads the next frame's header as pixels. Here the frame
+    is built the same way and written with sendall(). Only this bridge sends
+    data on the socket; simple_websocket's thread sends only control frames."""
+    conn, sock = getattr(ws, "ws", None), getattr(ws, "sock", None)
+    if conn is None or sock is None:
+        return ws.send
+    from wsproto.events import Message
+
+    def send(data: bytes) -> None:
+        if not getattr(ws, "connected", True):
+            raise ConnectionError("WebSocket closed")
+        sock.sendall(conn.send(Message(data=data)))
+
+    return send
+
+
 def bridge(ws, proc) -> str:
     """Carry the RFB stream between the WebSocket and the proxy until either
     side ends. Return what the proxy said on stderr, for the close reason."""
     stop = threading.Event()
+    send = binary_sender(ws)
     out_fd = proc.stdout.fileno()
     os.set_blocking(out_fd, False)
 
@@ -244,7 +265,7 @@ def bridge(ws, proc) -> str:
                     continue
                 if not data:
                     break
-                ws.send(data)
+                send(data)
         except Exception:
             pass
         finally:
