@@ -7,7 +7,7 @@
 
 import type React from "react"
 import type RFB from "@novnc/novnc"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   Activity,
   AlertTriangle,
@@ -107,6 +107,8 @@ function useVncConsole(vmid: number, active: boolean) {
   const [info, setInfo] = useState<Pick<VmConsoleSession, "display" | "spice"> | null>(null)
   const [scaled, setScaled] = useState(true)
   const [attempt, setAttempt] = useState(0)
+  // The guest's resolution: noVNC sizes its canvas to the framebuffer.
+  const [fbSize, setFbSize] = useState<{ width: number; height: number } | null>(null)
 
   useEffect(() => {
     tRef.current = t
@@ -118,6 +120,7 @@ function useVncConsole(vmid: number, active: boolean) {
     let ended = false
     let rfb: RFB | null = null
     let socket: WebSocket | null = null
+    let sizeObserver: MutationObserver | null = null
     setStatus("connecting")
     setError(null)
 
@@ -150,6 +153,18 @@ function useVncConsole(vmid: number, active: boolean) {
       rfb = client
       rfbRef.current = client
 
+      // noVNC has no event for a new guest resolution; its canvas's width
+      // and height attributes follow the framebuffer (scaling uses CSS).
+      const readSize = () => {
+        const canvas = target.querySelector("canvas")
+        if (!canvas || canvas.width <= 0 || canvas.height <= 0 || cancelled) return
+        setFbSize((previous) => previous && previous.width === canvas.width && previous.height === canvas.height
+          ? previous
+          : { width: canvas.width, height: canvas.height })
+      }
+      sizeObserver = new MutationObserver(readSize)
+      sizeObserver.observe(target, { subtree: true, childList: true, attributes: true, attributeFilter: ["width", "height"] })
+
       client.addEventListener("connect", () => {
         if (cancelled) return
         setStatus("online")
@@ -177,6 +192,7 @@ function useVncConsole(vmid: number, active: boolean) {
 
     return () => {
       cancelled = true
+      sizeObserver?.disconnect()
       if (rfbRef.current === rfb) rfbRef.current = null
       try {
         // An RFB client that already disconnected refuses a second one.
@@ -207,7 +223,7 @@ function useVncConsole(vmid: number, active: boolean) {
 
   const reconnect = useCallback(() => setAttempt((value) => value + 1), [])
 
-  return { screenRef, status, error, info, scaled, toggleScale, send, typeClipboard, reconnect }
+  return { screenRef, status, error, info, scaled, fbSize, toggleScale, send, typeClipboard, reconnect }
 }
 
 type VncConsole = ReturnType<typeof useVncConsole>
@@ -299,14 +315,18 @@ function ConsoleActions({ console: c, vmid, extra, onNotice }: {
   )
 }
 
-function ConsoleScreen({ console: c, notice }: { console: VncConsole; notice: string | null }) {
+function ConsoleScreen({ console: c, notice, boxRef }: {
+  console: VncConsole
+  notice: string | null
+  boxRef?: React.Ref<HTMLDivElement>
+}) {
   const t = useT()
   const hint = c.status === "online" && c.info && (c.info.display === "serial" || c.info.display === "none")
     ? t(c.info.display === "serial" ? "vmConsole.serialDisplay" : "vmConsole.noDisplay")
     : null
   const banner = notice || hint
   return (
-    <div className="relative flex-1 overflow-hidden bg-black" style={{ minHeight: "200px" }}>
+    <div ref={boxRef} className="relative flex-1 overflow-hidden bg-black" style={{ minHeight: "200px" }}>
       <div ref={c.screenRef} className="absolute inset-0" />
       {banner && (
         <div className="pointer-events-none absolute left-1/2 top-2 z-10 max-w-[90%] -translate-x-1/2 rounded border border-amber-600/50 bg-zinc-900/90 px-3 py-1.5 text-xs text-amber-300">
@@ -431,6 +451,43 @@ export function VmConsoleModal({ open, onClose, vmid, vmName }: {
   const [notice, setNotice] = useNotice()
   const [modalHeight, setModalHeight] = useState(600)
   const [isResizing, setIsResizing] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const screenBoxRef = useRef<HTMLDivElement>(null)
+  // The height of everything around the screen: bars, header, status.
+  const [chrome, setChrome] = useState(0)
+  const [windowWidth, setWindowWidth] = useState(1024)
+
+  useEffect(() => {
+    const read = () => setWindowWidth(window.innerWidth)
+    read()
+    window.addEventListener("resize", read)
+    return () => window.removeEventListener("resize", read)
+  }, [])
+
+  useLayoutEffect(() => {
+    const content = contentRef.current
+    const screen = screenBoxRef.current
+    if (!content || !screen) return
+    const measured = content.offsetHeight - screen.offsetHeight
+    if (measured > 0 && Math.abs(measured - chrome) > 1) setChrome(measured)
+  })
+
+  // The dialog takes the guest's aspect ratio: its width follows the height
+  // chosen with the bar, up to 95% of the window, where the height stops
+  // too, so the screen has no bars either way.
+  let dialogHeight = modalHeight
+  let dialogWidth: number | null = null
+  if (c.fbSize && chrome > 0) {
+    const aspect = c.fbSize.width / c.fbSize.height
+    const maxWidth = windowWidth * 0.95
+    const minWidth = Math.min(520, maxWidth)
+    dialogWidth = (modalHeight - chrome) * aspect
+    if (dialogWidth > maxWidth) {
+      dialogWidth = maxWidth
+      dialogHeight = Math.round(chrome + maxWidth / aspect)
+    }
+    dialogWidth = Math.round(Math.max(minWidth, dialogWidth))
+  }
 
   const handleResizeStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault()
@@ -465,8 +522,11 @@ export function VmConsoleModal({ open, onClose, vmid, vmName }: {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
+        ref={contentRef}
         className="max-w-4xl w-[95vw] p-0 gap-0 bg-black border-border overflow-hidden flex flex-col"
-        style={{ height: `${modalHeight}px` }}
+        style={dialogWidth === null
+          ? { height: `${dialogHeight}px` }
+          : { height: `${dialogHeight}px`, width: `${dialogWidth}px`, maxWidth: "95vw" }}
         hideClose
         // Escape belongs to the VM while its screen has the keyboard.
         onEscapeKeyDown={(e) => {
@@ -494,7 +554,7 @@ export function VmConsoleModal({ open, onClose, vmid, vmName }: {
           } />
         </div>
 
-        <ConsoleScreen console={c} notice={notice} />
+        <ConsoleScreen console={c} notice={notice} boxRef={screenBoxRef} />
         {showMobileControls && <MobileControls console={c} />}
         <StatusBar console={c} onClose={onClose} />
       </DialogContent>
