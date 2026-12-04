@@ -304,6 +304,20 @@ const inventoryFilterActive = "bg-blue-500 text-white shadow-sm"
 const inventoryFilterIdle = "text-muted-foreground hover:text-foreground hover:bg-background/60"
 const listViewKey = "proxmenux.vmLxc.listView"
 
+// An open terminal or console window of one guest.
+interface GuestWindow {
+  vmid: number
+  name: string
+  request: number
+}
+
+// Opens a guest's window, or brings back the one it already has.
+function openGuestWindow(list: GuestWindow[], vmid: number, name: string): GuestWindow[] {
+  const open = list.find((w) => w.vmid === vmid)
+  if (!open) return [...list, { vmid, name, request: 0 }]
+  return list.map((w) => (w === open ? { ...w, name, request: w.request + 1 } : w))
+}
+
 function hasLxcPendingUpdates(vm: VMData): boolean {
   if (vm.type !== "lxc") return false
   const osUpdates = vm.update_check?.count ?? 0
@@ -982,11 +996,15 @@ export function VirtualMachines() {
   const [updatesBaselineCount, setUpdatesBaselineCount] = useState<number | null>(null)
   const selectedVMRef = useRef<VMData | null>(null)
   const updatesBaselineCountRef = useRef<number | null>(null)
-  const [terminalOpen, setTerminalOpen] = useState(false)
-  const [terminalVmid, setTerminalVmid] = useState<number | null>(null)
-  const [terminalVmName, setTerminalVmName] = useState<string>("")
-  // The noVNC console of a QEMU VM (vm-console.tsx).
-  const [vmConsole, setVmConsole] = useState<{ vmid: number; name: string } | null>(null)
+  // The open LXC terminals and noVNC consoles of QEMU VMs (vm-console.tsx),
+  // one window each: one can wait on the taskbar while another is used.
+  // `request` changes each time a window is asked for again, which brings
+  // it back from the taskbar.
+  const [terminals, setTerminals] = useState<GuestWindow[]>([])
+  const [vmConsoles, setVmConsoles] = useState<GuestWindow[]>([])
+  // Changes on each click on a guest, to bring its details back from the
+  // taskbar even when it is the guest already shown there.
+  const [detailsRequest, setDetailsRequest] = useState(0)
   const [vmConfigs, setVmConfigs] = useState<Record<number, string>>({})
   const [currentView, setCurrentView] = useState<"main" | "metrics">("main")
   const [showAdditionalInfo, setShowAdditionalInfo] = useState(false)
@@ -1341,6 +1359,7 @@ export function VirtualMachines() {
 
   const handleVMClick = async (vm: VMData, trigger?: HTMLElement) => {
     infoTriggerRef.current = trigger ?? null
+    setDetailsRequest((n) => n + 1)
     setSelectedVM(vm)
     setOsCheckError(null)
     setBulkLoaded(null)
@@ -1926,9 +1945,7 @@ export function VirtualMachines() {
 
   // Open terminal for LXC container
   const openLxcTerminal = (vmid: number, vmName: string) => {
-    setTerminalVmid(vmid)
-    setTerminalVmName(vmName)
-    setTerminalOpen(true)
+    setTerminals((list) => openGuestWindow(list, vmid, vmName))
   }
   
   const getStatusColor = (status: string) => {
@@ -3994,6 +4011,7 @@ export function VirtualMachines() {
 
       <Dialog
         open={!!selectedVM}
+        restoreKey={detailsRequest}
         onOpenChange={(open) => {
           // A terminal or console opened from here can be minimised to
           // the taskbar and outlive this modal, so its being open no
@@ -7882,7 +7900,7 @@ export function VirtualMachines() {
                           className="w-full bg-zinc-600/20 border border-zinc-600/50 text-zinc-300 hover:bg-zinc-600/30"
                           aria-label={t("vmConsole.button")}
                           title={t("vmConsole.button")}
-                          onClick={() => selectedVM && setVmConsole({ vmid: selectedVM.vmid, name: selectedVM.name })}
+                          onClick={() => selectedVM && setVmConsoles((list) => openGuestWindow(list, selectedVM.vmid, selectedVM.name))}
                         >
                           <Monitor className="h-4 w-4 sm:mr-2" aria-hidden="true" />
                           <span className="hidden sm:inline">{t("vmConsole.button")}</span>
@@ -8265,27 +8283,27 @@ export function VirtualMachines() {
       </Dialog>
 
       {/* LXC Terminal Modal */}
-      {terminalVmid !== null && (
+      {terminals.map((w) => (
         <LxcTerminalModal
-          open={terminalOpen}
-          onClose={() => {
-            setTerminalOpen(false)
-            setTerminalVmid(null)
-            setTerminalVmName("")
-          }}
-          vmid={terminalVmid}
-          vmName={terminalVmName}
-        />
-      )}
-
-      {vmConsole !== null && (
-        <VmConsoleModal
+          key={w.vmid}
           open
-          onClose={() => setVmConsole(null)}
-          vmid={vmConsole.vmid}
-          vmName={vmConsole.name}
+          onClose={() => setTerminals((list) => list.filter((x) => x.vmid !== w.vmid))}
+          vmid={w.vmid}
+          vmName={w.name}
+          restoreKey={w.request}
         />
-      )}
+      ))}
+
+      {vmConsoles.map((w) => (
+        <VmConsoleModal
+          key={w.vmid}
+          open
+          onClose={() => setVmConsoles((list) => list.filter((x) => x.vmid !== w.vmid))}
+          vmid={w.vmid}
+          vmName={w.name}
+          restoreKey={w.request}
+        />
+      ))}
 
       <LxcUpdateJobs activeRunId={applyOpen ? applyRunId : undefined} onResume={resumeApplyJob} />
 

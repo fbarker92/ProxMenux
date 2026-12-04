@@ -1750,7 +1750,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           the disk details modal — earlier version was a hand-rolled
           overlay with text-xs/text-[10px] all over and looked
           shrunken next to the rest of the modals. */}
-      <Dialog open={!!mountDetail} onOpenChange={(open) => { if (!open) setMountDetail(null) }}>
+      <Dialog open={!!mountDetail} restoreKey={mountDetail} onOpenChange={(open) => { if (!open) setMountDetail(null) }}>
         <DialogContent className={detailDialogClass}>
           {mountDetail && (() => {
             const m = mountDetail
@@ -1984,7 +1984,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
 
       {/* ZFS Pool Details Dialog: re-resolved from storageData so it follows
           the background refresh while open (e.g. resilver progress). */}
-      <Dialog open={selectedPool !== null} onOpenChange={(open) => { if (!open) setSelectedPool(null) }}>
+      <Dialog open={selectedPool !== null} restoreKey={selectedPool} onOpenChange={(open) => { if (!open) setSelectedPool(null) }}>
         <DialogContent className={detailDialogClass}>
           {selectedPool && (() => {
             const pool = storageData.zfs_pools.find((p) => p.name === selectedPool.name) ?? selectedPool
@@ -2267,7 +2267,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
 
       {/* Disk Details Dialog — wider on desktop so the SMART chart +
           tabs have room without the right column hugging the edge. */}
-      <Dialog open={detailsOpen} onOpenChange={(open) => {
+      <Dialog open={detailsOpen} restoreKey={selectedDisk} onOpenChange={(open) => {
         setDetailsOpen(open)
         if (!open) {
           setActiveModalTab("overview")

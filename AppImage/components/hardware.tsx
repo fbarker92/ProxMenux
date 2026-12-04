@@ -1109,7 +1109,7 @@ return (
       )}
 
       {/* GPU Detail Modal - Shows immediately with basic info, then loads real-time data */}
-      <Dialog open={!!selectedGPU} onOpenChange={(open) => !open && setSelectedGPU(null)}>
+      <Dialog open={!!selectedGPU} restoreKey={selectedGPU} onOpenChange={(open) => !open && setSelectedGPU(null)}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
           {selectedGPU && (
             <>
@@ -1724,7 +1724,7 @@ return (
       )}
 
       {/* Coral TPU detail modal */}
-      <Dialog open={selectedCoral !== null} onOpenChange={(open) => !open && setSelectedCoral(null)}>
+      <Dialog open={selectedCoral !== null} restoreKey={selectedCoral} onOpenChange={(open) => !open && setSelectedCoral(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{selectedCoral?.name}</DialogTitle>
@@ -2083,7 +2083,7 @@ return (
         </Card>
       )}
 
-      <Dialog open={selectedUPS !== null} onOpenChange={() => setSelectedUPS(null)}>
+      <Dialog open={selectedUPS !== null} restoreKey={selectedUPS} onOpenChange={() => setSelectedUPS(null)}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
           {selectedUPS && (
             <>
@@ -2321,7 +2321,7 @@ return (
       )}
 
       {/* PCI Device Detail Modal */}
-      <Dialog open={selectedPCIDevice !== null} onOpenChange={() => setSelectedPCIDevice(null)}>
+      <Dialog open={selectedPCIDevice !== null} restoreKey={selectedPCIDevice} onOpenChange={() => setSelectedPCIDevice(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{selectedPCIDevice?.device}</DialogTitle>
@@ -2457,7 +2457,7 @@ return (
         )}
 
       {/* Network Detail Modal */}
-      <Dialog open={selectedNetwork !== null} onOpenChange={() => setSelectedNetwork(null)}>
+      <Dialog open={selectedNetwork !== null} restoreKey={selectedNetwork} onOpenChange={() => setSelectedNetwork(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{selectedNetwork?.device}</DialogTitle>
@@ -2632,7 +2632,7 @@ return (
       )}
 
       {/* Disk Detail Modal */}
-      <Dialog open={selectedDisk !== null} onOpenChange={() => setSelectedDisk(null)}>
+      <Dialog open={selectedDisk !== null} restoreKey={selectedDisk} onOpenChange={() => setSelectedDisk(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{selectedDisk?.name}</DialogTitle>
@@ -2894,7 +2894,7 @@ return (
       )}
 
       {/* USB Device detail modal — mirrors the PCI Device modal for consistency. */}
-      <Dialog open={selectedUsbDevice !== null} onOpenChange={(open) => !open && setSelectedUsbDevice(null)}>
+      <Dialog open={selectedUsbDevice !== null} restoreKey={selectedUsbDevice} onOpenChange={(open) => !open && setSelectedUsbDevice(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{selectedUsbDevice?.name}</DialogTitle>

@@ -44,6 +44,8 @@ interface LxcTerminalModalProps {
   onClose: () => void
   vmid: number
   vmName: string
+  /** Changes when the terminal is asked for again, to bring it back from the taskbar. */
+  restoreKey?: unknown
 }
 
 interface CheatSheetResult {
@@ -103,6 +105,7 @@ export function LxcTerminalModal({
   onClose,
   vmid,
   vmName,
+  restoreKey,
 }: LxcTerminalModalProps) {
   const t = useT()
   const termRef = useRef<any>(null)
@@ -568,7 +571,7 @@ export function LxcTerminalModal({
   const showMobileControls = isMobile || isTablet
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()} restoreKey={restoreKey}>
       <DialogContent
         className="max-w-4xl w-[95vw] p-0 gap-0 bg-black border-border overflow-hidden flex flex-col"
         style={{ height: `${modalHeight}px` }}

@@ -343,7 +343,7 @@ export function VmBackupJobs() {
       </Card>
 
       {/* Job detail */}
-      <Dialog open={!!viewing} onOpenChange={(open) => { if (!open) { setViewingId(null); setMessage(null) } }}>
+      <Dialog open={!!viewing} restoreKey={viewingId} onOpenChange={(open) => { if (!open) { setViewingId(null); setMessage(null) } }}>
         <DialogContent className="max-w-3xl bg-card border-border overflow-hidden">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 flex-wrap text-base pr-8">

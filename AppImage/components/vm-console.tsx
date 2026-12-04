@@ -439,11 +439,13 @@ function useNotice() {
   return [notice, setNotice] as const
 }
 
-export function VmConsoleModal({ open, onClose, vmid, vmName }: {
+export function VmConsoleModal({ open, onClose, vmid, vmName, restoreKey }: {
   open: boolean
   onClose: () => void
   vmid: number
   vmName: string
+  /** Changes when the console is asked for again, to bring it back from the taskbar. */
+  restoreKey?: unknown
 }) {
   const t = useT()
   const c = useVncConsole(vmid, open)
@@ -520,7 +522,7 @@ export function VmConsoleModal({ open, onClose, vmid, vmName }: {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()} restoreKey={restoreKey}>
       <DialogContent
         ref={contentRef}
         className="max-w-4xl w-[95vw] p-0 gap-0 bg-black border-border overflow-hidden flex flex-col"

@@ -43,21 +43,85 @@ function mergeRefs<T>(...refs: (React.Ref<T> | undefined)[]) {
   }
 }
 
+// The control the user last pressed, so a dialog knows what opened it.
+const OPENER_SELECTOR = "button, a[href], summary, label, [role=button], [role=row], [role=tab], [role=option], [role=menuitem], tr, li, [class*='cursor-pointer']"
+let lastActivation: { element: Element; at: number } | null = null
+let activationTracked = false
+
+function trackActivation() {
+  if (activationTracked || typeof document === "undefined") return
+  activationTracked = true
+  const record = (event: Event) => {
+    if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return
+    const target = event.target instanceof Element ? event.target : null
+    if (!target) return
+    lastActivation = { element: target.closest(OPENER_SELECTOR) ?? target, at: Date.now() }
+  }
+  document.addEventListener("pointerdown", record, true)
+  document.addEventListener("keydown", record, true)
+}
+
+function recentOpener() {
+  return lastActivation && Date.now() - lastActivation.at < 2000 ? lastActivation.element : null
+}
+
 function Dialog({
   open: openProp,
   defaultOpen = false,
   onOpenChange,
   modal = true,
+  restoreKey,
   children,
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /**
+   * What the dialog shows, such as the item it was opened for: when it
+   * changes, a minimised dialog comes back from the taskbar to show it.
+   */
+  restoreKey?: unknown
+}) {
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
   const open = openProp ?? uncontrolledOpen
   const [minimized, setMinimized] = React.useState(false)
   const [title, setTitle] = React.useState("")
   const titleOwner = React.useRef<object | null>(null)
+  const [shownKey, setShownKey] = React.useState(restoreKey)
 
-  // A dialog closed while minimised opens again in full.
+  // A dialog closed while minimised opens again in full, and so does one
+  // asked to show something else.
   if (!open && minimized) setMinimized(false)
+  if (!Object.is(restoreKey, shownKey)) {
+    setShownKey(restoreKey)
+    if (minimized) setMinimized(false)
+  }
+
+  // Pressing what opened the dialog again, while it waits on the taskbar,
+  // brings it back: while it is open, nothing else on the page can.
+  // A dialog that says what it shows (restoreKey) remembers what asked for
+  // that, but not a control inside another dialog, whose meaning changes
+  // with that dialog's content; and the press still reaches the page, which
+  // may ask it for something else. Any other dialog keeps the press, so the
+  // page does not toggle it shut or reset it.
+  const keyed = restoreKey !== undefined
+  React.useEffect(trackActivation, [])
+  const opener = React.useRef<Element | null>(null)
+  React.useLayoutEffect(() => {
+    const element = open ? recentOpener() : null
+    opener.current = element && keyed && element.closest("[role=dialog]") ? null : element
+  }, [open, restoreKey, keyed])
+  React.useEffect(() => {
+    if (!open || !minimized) return
+    const onClick = (event: MouseEvent) => {
+      const element = opener.current
+      if (!element?.isConnected || !(event.target instanceof Node) || !element.contains(event.target)) return
+      if (!keyed) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      setMinimized(false)
+    }
+    document.addEventListener("click", onClick, true)
+    return () => document.removeEventListener("click", onClick, true)
+  }, [open, minimized, keyed])
 
   const setOpen = React.useCallback((next: boolean) => {
     if (openProp === undefined) setUncontrolledOpen(next)

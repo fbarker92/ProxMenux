@@ -1324,7 +1324,7 @@ export function NetworkMetrics() {
       />
 
       {/* Interface Details Modal */}
-      <Dialog open={!!selectedInterface} onOpenChange={() => setSelectedInterface(null)}>
+      <Dialog open={!!selectedInterface} restoreKey={selectedInterface} onOpenChange={() => setSelectedInterface(null)}>
         <DialogContent className="max-w-4xl w-[calc(100vw-1rem)] sm:w-[95vw] max-h-[calc(100dvh-2rem)] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
