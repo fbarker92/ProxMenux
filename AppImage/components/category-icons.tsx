@@ -53,6 +53,7 @@ const ICON_BY_CATEGORY: Record<string, string> = {
   // Tiles of the Catalog tab that are not categories.
   "__all": "squares-four",
   "__plugins": "plug",
+  "__cs_defaults": "wrench",
   // Sections of the main menu of ProxMenux, by the name of their menu.
   "__section_Settings post-install Proxmox": "rocket-launch",
   "__section_Hardware: GPUs and Coral-TPU": "cpu",

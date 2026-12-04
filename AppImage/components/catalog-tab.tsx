@@ -21,6 +21,7 @@ import { Button } from "./ui/button"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { CsDefaultsDialog } from "./cs-defaults-dialog"
 
 type Kind = "oci" | "cs" | "pmx"
 type Group = "app" | "tool"
@@ -959,6 +960,7 @@ export function CatalogTab() {
   const [open, setOpen] = useState<CatalogItem | null>(null)
   const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
+  const [csDefaults, setCsDefaults] = useState(false)
   const { capabilities } = useAccess()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [showSettings, setShowSettings] = useState(false)
@@ -1145,6 +1147,20 @@ export function CatalogTab() {
               <Switch checked={settings.broadSearch} onCheckedChange={v => updateSettings({ ...settings, broadSearch: v })}
                 className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-input border border-border" />
             </div>
+            {/* Kept on the host, unlike the switches above: what every
+                Community Scripts script creates its containers with. */}
+            {capabilities.admin && (
+              <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+                <div className="grid gap-0.5">
+                  <span className="font-medium">{t("catalog.csDefaults.title")}</span>
+                  <span className="text-sm text-muted-foreground">{t("catalog.csDefaults.settingsHint")}</span>
+                </div>
+                <Button type="button" variant="outline" size="sm" className="flex-shrink-0"
+                  onClick={() => { setShowSettings(false); setCsDefaults(true) }}>
+                  {t("catalog.csDefaults.open")}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1195,6 +1211,10 @@ export function CatalogTab() {
                   <Tile key={section.key} icon={`__section_${section.key}`} label={titles.get(section.key) || section.title}
                     onClick={() => setView({ type: "section", key: section.key })} />
                 ))}
+                {capabilities.admin && (
+                  <Tile icon="__cs_defaults" label={t("catalog.csDefaults.title")} hint={t("catalog.csDefaults.tileHint")}
+                    onClick={() => setCsDefaults(true)} />
+                )}
               </div>
             </section>
           )}
@@ -1240,6 +1260,8 @@ export function CatalogTab() {
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
 
       {lxcWizard && <PlainLxcCreate open onOpenChange={setLxcWizard} onCreated={() => {}} />}
+
+      {csDefaults && <CsDefaultsDialog open onOpenChange={setCsDefaults} />}
 
       {run && (
         <ScriptTerminalModal
