@@ -6487,7 +6487,12 @@
     "nodeForNew": "Nod för nya terminaler",
     "thisNode": "{node} (den här noden)",
     "nodeOffline": "{node} (offline)",
-    "newOnNode": "Ny terminal på {node}"
+    "newOnNode": "Ny terminal på {node}",
+    "sshNotSetUp": "{node} (SSH inte konfigurerat)",
+    "nodeUnreachable": "{node} (onåbar)",
+    "sshSetupHint": "Den här noden kan inte logga in på {node} över SSH än. Kör detta en gång i en terminal här och ange root-lösenordet för {node}:",
+    "typeInNewTerminal": "Skriv in det i en ny terminal",
+    "checkAgain": "Kontrollera igen"
   },
   "scriptTerminal": {
     "processing": "Bearbetar...",

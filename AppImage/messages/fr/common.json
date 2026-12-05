@@ -6487,7 +6487,12 @@
     "nodeForNew": "Nœud des nouveaux terminaux",
     "thisNode": "{node} (ce nœud)",
     "nodeOffline": "{node} (hors ligne)",
-    "newOnNode": "Nouveau terminal sur {node}"
+    "newOnNode": "Nouveau terminal sur {node}",
+    "sshNotSetUp": "{node} (SSH non configuré)",
+    "nodeUnreachable": "{node} (injoignable)",
+    "sshSetupHint": "Ce nœud ne peut pas encore se connecter à {node} en SSH. Exécutez ceci une fois dans un terminal de ce nœud et saisissez le mot de passe root de {node} :",
+    "typeInNewTerminal": "L’écrire dans un nouveau terminal",
+    "checkAgain": "Vérifier à nouveau"
   },
   "scriptTerminal": {
     "processing": "Traitement…",

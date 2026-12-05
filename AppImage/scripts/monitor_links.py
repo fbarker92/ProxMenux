@@ -201,6 +201,23 @@ def _pbs_servers():
     return servers
 
 
+def pbs_hosts():
+    """The linked PBS servers on other hosts as {key, name, host}, without
+    probing them. Hidden ones are left out; a PBS on this host is this node."""
+    data = _load()
+    entries = []
+    if pbs_manager.get_platform().get("product") != "pbs":
+        entries += [e for e in _pbs_servers() if not e.get("local")]
+    for row in data["manual"]:
+        if row.get("product") != "pbs":
+            continue
+        host = urllib.parse.urlsplit(row.get("url") or "").hostname
+        if host and not _is_this_host(host):
+            entries.append({"key": f"manual:{row.get('id')}", "name": row.get("name") or host, "host": host})
+    return [{"key": e["key"], "name": e["name"], "host": e["host"]} for e in entries
+            if not data["overrides"].get(e["key"], {}).get("hidden")]
+
+
 def _probe(url):
     """True when a ProxMenux Monitor answers at url; nothing is sent but the request."""
     now = time.monotonic()

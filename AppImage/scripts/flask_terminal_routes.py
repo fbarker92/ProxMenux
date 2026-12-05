@@ -22,6 +22,8 @@ import json
 import tempfile
 import base64
 import ipaddress
+import socket
+from concurrent.futures import ThreadPoolExecutor
 
 import permissions
 from jwt_middleware import require_admin_scope, require_auth
@@ -132,24 +134,106 @@ def _cluster_members():
     return flask_cluster_routes._local_node(status), status['members']
 
 
-def terminal_nodes():
-    """The nodes a terminal can be opened on. A single host, a PBS host or a
-    node whose membership cannot be read has none to offer but itself."""
+#   Linked PBS servers are not members: no key is shared with them. A shell
+#   opens only when root here already logs in to the server without a
+#   prompt and its host key is trusted, both set up by an administrator
+#   (`ssh-copy-id root@<host>`). The address comes from the link.
+
+_HOST_RE = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?')
+_LINK_KEY_RE = re.compile(r'(?:pbs|manual):[\w.:\-\[\]]{1,253}')
+_SSH_READY_TTL = 300      # seconds a working login is remembered
+_SSH_FAILED_TTL = 15      # and a failed one, so a fresh setup shows soon
+_ssh_states = {}          # host -> (expires, state)
+_ssh_states_lock = threading.Lock()
+
+
+def _valid_host(host):
+    if not isinstance(host, str):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return bool(_HOST_RE.fullmatch(host))
+
+
+def _pbs_links():
+    """The linked PBS servers on other hosts, as {key, name, host}."""
+    import monitor_links
+    return [row for row in monitor_links.pbs_hosts() if _valid_host(row.get('host'))]
+
+
+def _pbs_ssh(host, *extra, interactive=False):
+    shell = ['-e', 'none', '-t'] if interactive else []
+    return ['/usr/bin/ssh', *shell, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+            *extra, f'root@{host}']
+
+
+def ssh_state(host, fresh=False):
+    """'ready' when root here logs in to `host` without a prompt, 'setup' when
+    the host answers but does not take this node's key or its host key is not
+    trusted yet, 'unreachable' otherwise."""
+    now = time.monotonic()
+    with _ssh_states_lock:
+        cached = _ssh_states.get(host)
+        if cached and cached[0] > now and not (fresh and cached[1] != 'ready'):
+            return cached[1]
+    try:
+        result = subprocess.run(_pbs_ssh(host, '-o', 'ConnectTimeout=3') + ['true'],
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=8)
+        if result.returncode == 0:
+            state = 'ready'
+        elif re.search(r'Permission denied|Host key verification failed', result.stderr or ''):
+            state = 'setup'
+        else:
+            state = 'unreachable'
+    except (OSError, subprocess.SubprocessError):
+        state = 'unreachable'
+    with _ssh_states_lock:
+        if len(_ssh_states) > 256:
+            _ssh_states.clear()
+        _ssh_states[host] = (now + (_SSH_READY_TTL if state == 'ready' else _SSH_FAILED_TTL), state)
+    return state
+
+
+def terminal_nodes(fresh=False):
+    """The nodes a terminal can be opened on: the cluster's members (none on
+    a single host) and the linked PBS servers with whether SSH works."""
     try:
         local, members = _cluster_members()
     except Exception:
-        return {'local': None, 'nodes': []}
+        local, members = None, []
     nodes = [{'name': m['name'], 'online': bool(m.get('online')) or m['name'] == local,
               'local': m['name'] == local}
              for m in members if isinstance(m.get('name'), str)]
-    if len(nodes) < 2:
-        return {'local': local, 'nodes': []}
-    return {'local': local, 'nodes': sorted(nodes, key=lambda n: n['name'])}
+    nodes = sorted(nodes, key=lambda n: n['name']) if len(nodes) > 1 else []
+    try:
+        links = _pbs_links()
+    except Exception:
+        links = []
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        states = list(executor.map(lambda row: ssh_state(row['host'], fresh), links))
+    pbs = [{'key': row['key'], 'name': row['name'], 'host': row['host'], 'ssh': state}
+           for row, state in zip(links, states)]
+    return {'local': local or socket.gethostname(), 'nodes': nodes, 'pbs': pbs}
 
 
-def shell_command(node):
-    """What a terminal for `node` runs: a login shell here, or SSH to another
-    member of the cluster. Raises NodeShellError for any other node."""
+def shell_command(node, link=''):
+    """What a terminal runs: a login shell here, SSH to another member of the
+    cluster (`node`) or to a linked PBS server (`link`, its key). Raises
+    NodeShellError for anything else."""
+    if link:
+        if node:
+            raise NodeShellError('Choose either a node or a linked server.')
+        if not isinstance(link, str) or not _LINK_KEY_RE.fullmatch(link):
+            raise NodeShellError('Invalid linked server.')
+        try:
+            row = next((r for r in _pbs_links() if r['key'] == link), None)
+        except Exception:
+            row = None
+        if row is None:
+            raise NodeShellError('That server is not linked to this Monitor.')
+        return _pbs_ssh(row['host'], '-o', 'ConnectTimeout=10', interactive=True)
     if not node:
         return list(LOCAL_SHELL)
     if not isinstance(node, str) or not _NODE_NAME_RE.fullmatch(node):
@@ -391,8 +475,9 @@ def issue_terminal_ticket_route():
 @terminal_bp.route('/api/terminal/nodes', methods=['GET'])
 @require_admin_scope
 def terminal_nodes_route():
-    """The cluster nodes a terminal can be opened on; empty on a single host."""
-    return jsonify(terminal_nodes())
+    """The cluster nodes and linked PBS servers a terminal can be opened on.
+    `?fresh=1` checks again the servers SSH did not reach."""
+    return jsonify(terminal_nodes(fresh=request.args.get('fresh') == '1'))
 
 
 @terminal_bp.route('/api/terminal/search-command', methods=['GET'])
@@ -508,9 +593,10 @@ def terminal_websocket(ws):
             pass
         return
 
-    # `?node=` opens the terminal on another member of the cluster.
+    # `?node=` opens the terminal on another member of the cluster, `?link=`
+    # on a linked PBS server.
     try:
-        command = shell_command(request.args.get('node', ''))
+        command = shell_command(request.args.get('node', ''), request.args.get('link', ''))
     except NodeShellError as e:
         try:
             ws.send(f"\r\n\x1b[31m[ERROR] {e}\x1b[0m\r\n")

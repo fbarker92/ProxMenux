@@ -6639,7 +6639,12 @@
     "nodeForNew": "Узел для новых терминалов",
     "thisNode": "{node} (этот узел)",
     "nodeOffline": "{node} (не в сети)",
-    "newOnNode": "Новый терминал на {node}"
+    "newOnNode": "Новый терминал на {node}",
+    "sshNotSetUp": "{node} (SSH не настроен)",
+    "nodeUnreachable": "{node} (недоступен)",
+    "sshSetupHint": "Этот узел пока не может войти на {node} по SSH. Выполните это один раз в терминале этого узла и введите пароль root узла {node}:",
+    "typeInNewTerminal": "Ввести в новом терминале",
+    "checkAgain": "Проверить снова"
   },
   "scriptTerminal": {
     "processing": "Обработка...",

@@ -44,17 +44,35 @@ type TerminalPanelProps = {
   onClose?: () => void
 }
 
-// The cluster nodes a terminal can be opened on; empty on a single host.
+// Where a terminal can be opened: the cluster's members (none on a single
+// host) and the linked PBS servers, with whether this node logs in to them.
 type TerminalNodes = {
   local: string | null
   nodes: Array<{ name: string; online: boolean; local: boolean }>
+  pbs?: Array<{ key: string; name: string; host: string; ssh: "ready" | "setup" | "unreachable" }>
+}
+
+// Another host a terminal runs on: a cluster node (`node`) or a linked PBS
+// server (`link`, its key). The server resolves either to an address.
+type TerminalTarget = { param: "node" | "link"; value: string; label: string }
+
+type TargetChoice = {
+  value: string
+  label: string
+  group?: string
+  disabled: boolean
+  target: TerminalTarget | null
+  // A PBS server that does not take this node's SSH key yet.
+  setupHost?: string
 }
 
 interface TerminalInstance {
   id: string
   title: string
-  // Another cluster node the shell runs on; null for this one.
-  node: string | null
+  // Another host the shell runs on; null for this one.
+  target: TerminalTarget | null
+  // Typed into the shell once it is open, without pressing Enter.
+  initialInput?: string
   term: any
   ws: WebSocket | null
   isConnected: boolean
@@ -79,9 +97,9 @@ function getWebSocketUrl(): string {
   }
 }
 
-function withNode(url: string, node: string | null): string {
-  if (!node) return url
-  return `${url}${url.includes("?") ? "&" : "?"}node=${encodeURIComponent(node)}`
+function withTarget(url: string, target: TerminalTarget | null): string {
+  if (!target) return url
+  return `${url}${url.includes("?") ? "&" : "?"}${target.param}=${encodeURIComponent(target.value)}`
 }
 
 function getApiUrl(endpoint?: string): string {
@@ -147,21 +165,53 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
   const [searchResults, setSearchResults] = useState<CheatSheetResult[]>([])
   const [useOnline, setUseOnline] = useState(true)
 
-  const { data: clusterNodes } = useSWR<TerminalNodes>(
+  const { data: targets, mutate: mutateTargets } = useSWR<TerminalNodes>(
     "/api/terminal/nodes",
     (url: string) => fetchApi<TerminalNodes>(url),
     { revalidateOnFocus: false, refreshInterval: 30000 },
   )
-  const nodeChoices = clusterNodes?.nodes ?? []
-  const localNode = clusterNodes?.local ?? null
+  const localNode = targets?.local ?? null
+  const choices: TargetChoice[] = [
+    ...(targets?.nodes ?? []).filter((n) => !n.local).map((n) => ({
+      value: `node:${n.name}`,
+      label: n.online ? n.name : t("terminal.nodeOffline", { node: n.name }),
+      group: t("monitorLinks.groups.cluster"),
+      disabled: !n.online,
+      target: { param: "node" as const, value: n.name, label: n.name },
+    })),
+    ...(targets?.pbs ?? []).map((p) => ({
+      value: `link:${p.key}`,
+      label: p.ssh === "ready" ? p.name
+        : p.ssh === "setup" ? t("terminal.sshNotSetUp", { node: p.name })
+        : t("terminal.nodeUnreachable", { node: p.name }),
+      group: t("monitorLinks.groups.pbs"),
+      disabled: p.ssh === "unreachable",
+      target: { param: "link" as const, value: p.key, label: p.name },
+      setupHost: p.ssh === "setup" ? p.host : undefined,
+    })),
+  ]
+  if (choices.length > 0) {
+    choices.unshift({ value: "", label: t("terminal.thisNode", { node: localNode ?? "" }), disabled: false, target: null })
+  }
   // Where the next terminal opens: "" is this node.
-  const [targetNode, setTargetNode] = useState("")
-  const targetOffline = targetNode !== "" && !nodeChoices.some((n) => n.name === targetNode && n.online)
+  const [choice, setChoice] = useState("")
+  const chosen = choices.find((c) => c.value === choice)
   useEffect(() => {
-    if (targetOffline && clusterNodes) setTargetNode("")
-  }, [targetOffline, clusterNodes])
+    if (targets && choice !== "" && (!chosen || chosen.disabled)) setChoice("")
+  }, [targets, choice, chosen])
+  const [checkingSsh, setCheckingSsh] = useState(false)
+  const checkSshAgain = async () => {
+    setCheckingSsh(true)
+    try {
+      await mutateTargets(fetchApi<TerminalNodes>("/api/terminal/nodes?fresh=1"), { revalidate: false })
+    } catch {
+      // The next refresh tries again.
+    } finally {
+      setCheckingSsh(false)
+    }
+  }
   const nodeLabel = (terminal: TerminalInstance) =>
-    nodeChoices.length > 0 ? (terminal.node ?? localNode) : null
+    choices.length > 0 ? (terminal.target?.label ?? localNode) : null
 
   const containerRefs = useRef<{ [key: string]: HTMLDivElement | null }>({})
   // Per-terminal reconnect attempt count + last-fired timestamp for the
@@ -345,7 +395,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     // Show reconnecting message
     terminal.term.writeln(`\r\n\x1b[33m[INFO] ${t("terminal.reconnecting")}\x1b[0m`)
 
-    const wsUrl = withNode(websocketUrl || getWebSocketUrl(), terminal.node)
+    const wsUrl = withTarget(websocketUrl || getWebSocketUrl(), terminal.target)
     // Append the single-use auth ticket so the backend handshake can validate.
     const ws = new WebSocket(await getTicketedWsUrl(wsUrl))
     
@@ -418,7 +468,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     })
   }
 
-  const addNewTerminal = () => {
+  const addNewTerminal = (target: TerminalTarget | null = chosen?.target ?? null, initialInput?: string) => {
     if (terminals.length >= 4) return
 
     const newId = `terminal-${Date.now()}`
@@ -427,7 +477,8 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
       {
         id: newId,
         title: t("terminal.terminalTitle", { number: prev.length + 1 }),
-        node: targetNode || null,
+        target,
+        initialInput,
         term: null,
         ws: null,
         isConnected: false,
@@ -589,7 +640,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
 
     fitAddon.fit()
 
-    const wsUrl = withNode(websocketUrl || getWebSocketUrl(), terminal.node)
+    const wsUrl = withTarget(websocketUrl || getWebSocketUrl(), terminal.target)
 
     // Connection with timeout for VPN/mobile (15 seconds)
     const connectionTimeout = 15000
@@ -645,6 +696,11 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
         prev.map((t) => (t.id === terminal.id ? { ...t, isConnected: true, term, ws, fitAddon, pingInterval } : t)),
       )
       syncSizeWithBackend()
+      if (terminal.initialInput) {
+        const input = terminal.initialInput
+        // After the prompt, so the command shows on its line.
+        setTimeout(() => { if (ws.readyState === WebSocket.OPEN) ws.send(input) }, 600)
+      }
     }
 
     ws.onmessage = (event) => {
@@ -860,7 +916,7 @@ const handleClose = () => {
             className={`w-2 h-2 rounded-full ${activeTerminal?.isConnected ? "bg-green-500" : "bg-red-500"}`}
             title={activeTerminal?.isConnected ? t("terminal.connected") : t("terminal.disconnected")}
           ></div>
-          <span className={`text-xs text-zinc-500 ${nodeChoices.length > 0 ? "hidden sm:inline" : ""}`}>
+          <span className={`text-xs text-zinc-500 ${choices.length > 0 ? "hidden sm:inline" : ""}`}>
             {t("terminal.terminalCount", { count: terminals.length })}
           </span>
         </div>
@@ -888,29 +944,23 @@ const handleClose = () => {
               </Button>
             </>
           )}
-          {nodeChoices.length > 0 && (
+          {choices.length > 0 && (
             <OptionSelect
-              value={targetNode}
-              onChange={setTargetNode}
+              value={choice}
+              onChange={setChoice}
               ariaLabel={t("terminal.nodeForNew")}
-              className="h-8 w-[104px] sm:w-[160px] text-xs bg-zinc-900 border-zinc-700"
-              options={nodeChoices.map((n) => ({
-                value: n.local ? "" : n.name,
-                label: n.local
-                  ? t("terminal.thisNode", { node: n.name })
-                  : n.online ? n.name : t("terminal.nodeOffline", { node: n.name }),
-                disabled: !n.online,
-              }))}
+              className="h-8 w-[104px] sm:w-[180px] text-xs bg-zinc-900 border-zinc-700"
+              options={choices}
             />
           )}
           <Button
-            onClick={addNewTerminal}
+            onClick={() => addNewTerminal()}
             variant="outline"
-            title={nodeChoices.length > 0
-              ? t("terminal.newOnNode", { node: targetNode || localNode || "" })
+            title={choices.length > 0
+              ? t("terminal.newOnNode", { node: chosen?.target?.label ?? localNode ?? "" })
               : undefined}
             size="sm"
-            disabled={terminals.length >= 4}
+            disabled={terminals.length >= 4 || !!chosen?.setupHost}
             className="h-8 gap-2 bg-green-600/20 hover:bg-green-600/30 border-green-600/50 text-green-400 disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
@@ -947,6 +997,29 @@ const handleClose = () => {
           </Button>
         </div>
       </div>
+
+      {chosen?.setupHost && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 bg-zinc-900 border-b border-zinc-800 text-xs text-zinc-400">
+          <span>{t("terminal.sshSetupHint", { node: chosen.target?.label ?? "" })}</span>
+          <code className="select-all rounded bg-black px-1.5 py-0.5 font-mono text-zinc-200">
+            ssh-copy-id root@{chosen.setupHost}
+          </code>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              disabled={terminals.length >= 4}
+              onClick={() => addNewTerminal(null, `ssh-copy-id root@${chosen.setupHost}`)}
+            >
+              {t("terminal.typeInNewTerminal")}
+            </Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs" disabled={checkingSsh} onClick={checkSshAgain}>
+              {t("terminal.checkAgain")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {isMobile && portrait && !rotateHintHidden && (
         <div className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 border-b border-zinc-800 text-xs text-zinc-400">

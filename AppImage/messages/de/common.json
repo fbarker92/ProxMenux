@@ -6487,7 +6487,12 @@
     "nodeForNew": "Knoten für neue Terminals",
     "thisNode": "{node} (dieser Knoten)",
     "nodeOffline": "{node} (offline)",
-    "newOnNode": "Neues Terminal auf {node}"
+    "newOnNode": "Neues Terminal auf {node}",
+    "sshNotSetUp": "{node} (SSH nicht eingerichtet)",
+    "nodeUnreachable": "{node} (nicht erreichbar)",
+    "sshSetupHint": "Dieser Knoten kann sich noch nicht per SSH bei {node} anmelden. Führe dies einmal in einem Terminal hier aus und gib das root-Passwort von {node} ein:",
+    "typeInNewTerminal": "In ein neues Terminal schreiben",
+    "checkAgain": "Erneut prüfen"
   },
   "scriptTerminal": {
     "processing": "Verarbeitung...",

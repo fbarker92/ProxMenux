@@ -6638,7 +6638,12 @@
     "nodeForNew": "Uzol pre nové terminály",
     "thisNode": "{node} (tento uzol)",
     "nodeOffline": "{node} (offline)",
-    "newOnNode": "Nový terminál na {node}"
+    "newOnNode": "Nový terminál na {node}",
+    "sshNotSetUp": "{node} (SSH nie je nastavené)",
+    "nodeUnreachable": "{node} (nedostupný)",
+    "sshSetupHint": "Tento uzol sa zatiaľ nemôže prihlásiť na {node} cez SSH. Spustite toto raz v termináli tohto uzla a zadajte heslo root uzla {node}:",
+    "typeInNewTerminal": "Napísať do nového terminálu",
+    "checkAgain": "Skontrolovať znova"
   },
   "scriptTerminal": {
     "processing": "Spracúvam...",

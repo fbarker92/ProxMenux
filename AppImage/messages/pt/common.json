@@ -6487,7 +6487,12 @@
     "nodeForNew": "Nó para novos terminais",
     "thisNode": "{node} (este nó)",
     "nodeOffline": "{node} (offline)",
-    "newOnNode": "Novo terminal em {node}"
+    "newOnNode": "Novo terminal em {node}",
+    "sshNotSetUp": "{node} (SSH não configurado)",
+    "nodeUnreachable": "{node} (inacessível)",
+    "sshSetupHint": "Este nó ainda não consegue iniciar sessão em {node} por SSH. Execute isto uma vez num terminal deste nó e introduza a palavra-passe de root de {node}:",
+    "typeInNewTerminal": "Escrever num novo terminal",
+    "checkAgain": "Verificar novamente"
   },
   "scriptTerminal": {
     "processing": "Processamento...",

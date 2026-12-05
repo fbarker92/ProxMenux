@@ -6640,7 +6640,12 @@
     "nodeForNew": "Nodo para terminales nuevos",
     "thisNode": "{node} (este nodo)",
     "nodeOffline": "{node} (sin conexión)",
-    "newOnNode": "Nuevo terminal en {node}"
+    "newOnNode": "Nuevo terminal en {node}",
+    "sshNotSetUp": "{node} (SSH sin configurar)",
+    "nodeUnreachable": "{node} (inaccesible)",
+    "sshSetupHint": "Este nodo aún no puede iniciar sesión en {node} por SSH. Ejecuta esto una vez en un terminal de este nodo e introduce la contraseña de root de {node}:",
+    "typeInNewTerminal": "Escribirlo en un terminal nuevo",
+    "checkAgain": "Comprobar de nuevo"
   },
   "scriptTerminal": {
     "processing": "Tratamiento...",
