@@ -167,6 +167,8 @@ _AREA = {
     # VMs and LXC.
     "/api/vms/<int:vmid>/": ("guests",),
     "/api/lxc/": ("guests",),
+    # The Cluster tab: every node and guest of the cluster.
+    "/api/cluster/": ("guests",),
     "/api/backup-storages": ("guests", "backup"),
     # Node: storage, network and hardware. On a Proxmox Backup Server the
     # Datastores page shows the disks and pools.
@@ -225,6 +227,10 @@ _ACTION = {
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
     "/api/oci/installed/": "guests",
+    # The cluster: migration and HA of a guest, and the HA maintenance mode
+    # of a node, which moves every HA guest off it as powering it off would.
+    "/api/cluster/guests/": "guests",
+    "/api/cluster/nodes/": "admin",
     # Backups.
     "/api/host-backups/": "backup",
     "/api/vm-backup-jobs": "backup",

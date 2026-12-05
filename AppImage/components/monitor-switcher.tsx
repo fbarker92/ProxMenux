@@ -18,7 +18,7 @@ import { monitorLinkError } from "../lib/monitor-link-errors"
 import { useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
 
-interface MonitorLink {
+export interface MonitorLink {
   key: string
   name: string
   product: "pve" | "pbs"
@@ -32,7 +32,7 @@ interface MonitorLink {
   hidden: boolean
   custom_url: boolean
 }
-interface MonitorLinks { self: { name: string; product: string }; links: MonitorLink[] }
+export interface MonitorLinks { self: { name: string; product: string }; links: MonitorLink[] }
 
 const GROUPS = ["cluster", "standalone", "pbs"] as const
 const fetcher = (url: string) => fetchApi<MonitorLinks>(url)
@@ -120,6 +120,28 @@ function destination(link: MonitorLink): { href: string; native: boolean } | nul
   return link.url ? { href: link.url, native: false } : null
 }
 
+// The address of another Monitor, carrying where the jump comes from and the
+// Monitors this one links, so the other Monitor can offer the way back and
+// the rest of the nodes.
+export function jumpHref(href: string, links: MonitorLink[], nodeName: string, product: string | undefined): string {
+  const target = bareOrigin(href.replace(/\/+$/, ""))
+  const carried = links
+    .filter(link => link.url && link.status === "online" && !destination(link)?.native && link.url !== target
+      && !isLoopback(link.url))
+    .map(link => ({ url: link.url as string, name: link.name, product: link.product }))
+  const params = new URLSearchParams({ pmx_from: window.location.origin, pmx_name: nodeName, pmx_product: product === "pbs" ? "pbs" : "pve" })
+  if (carried.length > 0) params.set("pmx_links", writeCarried(carried))
+  return `${href}/?${params.toString()}`
+}
+
+// Where a link of the list opens: its Monitor with the jump parameters, or
+// the native interface of a PBS without one.
+export function linkHref(link: MonitorLink, data: MonitorLinks, nodeName: string): { href: string; native: boolean } | null {
+  const target = destination(link)
+  if (!target) return null
+  return target.native ? target : { href: jumpHref(target.href, data.links, nodeName, data.self.product), native: false }
+}
+
 function ProductIcon({ product, className }: { product: string; className?: string }) {
   return product === "pbs" ? <DatabaseBackup className={className} /> : <Server className={className} />
 }
@@ -160,16 +182,7 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
 
   // The address carries where the jump comes from and the Monitors this one links,
   // so the other Monitor can offer the way back and the rest of the nodes.
-  const withOrigin = (href: string) => {
-    const target = bareOrigin(href.replace(/\/+$/, ""))
-    const carried = (data?.links || [])
-      .filter(link => link.url && link.status === "online" && !destination(link)?.native && link.url !== target
-        && !isLoopback(link.url))
-      .map(link => ({ url: link.url as string, name: link.name, product: link.product }))
-    const params = new URLSearchParams({ pmx_from: window.location.origin, pmx_name: nodeName, pmx_product: data?.self.product === "pbs" ? "pbs" : "pve" })
-    if (carried.length > 0) params.set("pmx_links", writeCarried(carried))
-    return `${href}/?${params.toString()}`
-  }
+  const withOrigin = (href: string) => jumpHref(href, data?.links || [], nodeName, data?.self.product)
   const open = (href: string, newTab: boolean) => {
     if (newTab) window.open(href, "_blank", "noopener,noreferrer")
     else window.location.assign(href)

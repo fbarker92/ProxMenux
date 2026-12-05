@@ -11,6 +11,7 @@ import { SystemOverview } from "./system-overview"
 import { StorageOverview } from "./storage-overview"
 import { NetworkMetrics } from "./network-metrics"
 import { VirtualMachines } from "./virtual-machines"
+import { ClusterTab } from "./cluster-tab"
 import { AppsDashboard } from "./apps-dashboard"
 import { CatalogTab } from "./catalog-tab"
 import Hardware from "./hardware"
@@ -56,6 +57,7 @@ import {
   ChevronDown,
   Clock,
   Rocket,
+  Layers,
 } from "lucide-react"
 import Image from "next/image"
 import { ThemeToggle } from "./theme-toggle"
@@ -70,6 +72,7 @@ import { useT } from "../lib/i18n/provider"
 import { APP_VERSION } from "../lib/version"
 import { useTabOrder, firstActualTab, type TabId } from "../lib/tab-order"
 import { useAccess } from "../lib/access"
+import type { ClusterSummary } from "../lib/cluster"
 
 interface SystemStatus {
   status: "healthy" | "warning" | "critical"
@@ -151,6 +154,13 @@ function MonitorDashboard({ product }: { product: Product }) {
   const areas = capabilities.areas
   useSWR(isPbs || !areas.apps ? null : "/api/apps/custom-links", _dashboardPrefetchFetcher, { revalidateOnFocus: false })
   useSWR(isPbs ? null : "/api/apps/categories",   _dashboardPrefetchFetcher, { revalidateOnFocus: false })
+  // The Cluster tab is for a member of a cluster, and shows its guests.
+  const { data: clusterStatus } = useSWR<ClusterSummary>(
+    isPbs || !areas.guests ? null : "/api/cluster/status",
+    (url: string) => fetchApi<ClusterSummary>(url),
+    { revalidateOnFocus: false, refreshInterval: 60000 },
+  )
+  const inCluster = clusterStatus?.is_cluster === true
   // Each tab belongs to an area of the profile (permissions.py); terminals
   // follow their action and the audit is for administrators. Security,
   // settings, the profile and About are every session's.
@@ -160,6 +170,7 @@ function MonitorDashboard({ product }: { product: Product }) {
       case "apps":     return areas.apps
       case "catalog":  return areas.menux
       case "vms":      return areas.guests
+      case "cluster":  return !isPbs && areas.guests && inCluster
       case "node": case "storage": case "network": case "hardware": return areas.node
       case "backup":   return areas.backup
       case "logs":     return areas.logs
@@ -514,6 +525,7 @@ function MonitorDashboard({ product }: { product: Product }) {
       case "apps":      return t("navigation.apps")
       case "catalog":   return "Menux"
       case "vms":       return t("navigation.virtualMachines")
+      case "cluster":   return t("navigation.cluster")
       case "storage":   return t("navigation.storage")
       case "network":   return t("navigation.network")
       case "hardware":  return t("navigation.hardware")
@@ -829,6 +841,7 @@ function MonitorDashboard({ product }: { product: Product }) {
                     </TabsTrigger>
                   )
                   case "vms":      return renderDirect("vms",      Boxes,           t("navigation.virtualMachines"))
+                  case "cluster":  return renderDirect("cluster",  Layers,          t("navigation.cluster"))
                   case "backup":   return renderDirect("backup",   DatabaseBackup,  t("navigation.backup"))
                   case "terminal": return renderDirect("terminal", Terminal,        t("navigation.terminal"))
                   case "node":     return renderDropdown("node",  NODE_ITEMS,  isNodeActive,  NodeTriggerIcon,  NodeTriggerLabel)
@@ -911,6 +924,7 @@ function MonitorDashboard({ product }: { product: Product }) {
                             </Button>
                           )
                           case "vms":      return btn("vms",      Boxes,           t("navigation.virtualMachines"))
+                          case "cluster":  return btn("cluster",  Layers,          t("navigation.cluster"))
                           case "backup":   return btn("backup",   DatabaseBackup,  t("navigation.backup"))
                           case "terminal": return btn("terminal", Terminal,        t("navigation.terminal"))
                           case "node": return (
@@ -1017,6 +1031,12 @@ function MonitorDashboard({ product }: { product: Product }) {
           {areas.guests && <KeepAliveTabsContent value="vms" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
             <VirtualMachines key={`vms-${keyFor("vms")}`} />
           </KeepAliveTabsContent>}
+
+          {areas.guests && inCluster && (
+            <KeepAliveTabsContent value="cluster" className="space-y-4 md:space-y-6 mt-0">
+              <ClusterTab key={`cluster-${keyFor("cluster")}`} active={activeTab === "cluster"} />
+            </KeepAliveTabsContent>
+          )}
 
           <KeepAliveTabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
             <Hardware key={`hardware-${keyFor("hardware")}`} />

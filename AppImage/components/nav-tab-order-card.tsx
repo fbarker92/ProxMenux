@@ -43,6 +43,7 @@ const META: Record<TabId, TabMeta> = {
   apps:     { id: "apps",     Icon: Grid3x3,         labelKey: "navigation.apps",            hasDropdown: false },
   catalog:  { id: "catalog",  Icon: Rocket,          labelKey: "navigation.catalog",         hasDropdown: false },
   vms:      { id: "vms",      Icon: Boxes,           labelKey: "navigation.virtualMachines", hasDropdown: false },
+  cluster:  { id: "cluster",  Icon: Layers,          labelKey: "navigation.cluster",         hasDropdown: false },
   node:     { id: "node",     Icon: Server,          labelKey: "navigation.node",            hasDropdown: true  },
   backup:   { id: "backup",   Icon: DatabaseBackup,  labelKey: "navigation.backup",          hasDropdown: false },
   terminal: { id: "terminal", Icon: Terminal,        labelKey: "navigation.terminal",        hasDropdown: false },

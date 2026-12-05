@@ -6,13 +6,15 @@ import { useEffect, useState, useCallback } from "react"
 // items of the Node and Admin dropdowns keep their canonical order —
 // grouped items move as a single unit.
 
-export type TabId = "overview" | "apps" | "catalog" | "vms" | "node" | "backup" | "terminal" | "admin"
+// "cluster" shows only on a host that is a member of a cluster.
+export type TabId = "overview" | "apps" | "catalog" | "vms" | "cluster" | "node" | "backup" | "terminal" | "admin"
 
 export const DEFAULT_TAB_ORDER: TabId[] = [
   "overview",
   "apps",
   "catalog",
   "vms",
+  "cluster",
   "node",
   "backup",
   "terminal",
@@ -72,6 +74,7 @@ const GROUP_FIRST_CHILD: Record<TabId, string> = {
   apps:     "apps",
   catalog:  "catalog",
   vms:      "vms",
+  cluster:  "cluster",
   node:     "storage",
   backup:   "backup",
   terminal: "terminal",
