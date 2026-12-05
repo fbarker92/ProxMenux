@@ -6636,7 +6636,11 @@
       "Seguir un archivo de registro en tiempo real",
       "Mostrar historial de comandos",
       "Borrar la pantalla del terminal"
-    ]
+    ],
+    "nodeForNew": "Nodo para terminales nuevos",
+    "thisNode": "{node} (este nodo)",
+    "nodeOffline": "{node} (sin conexión)",
+    "newOnNode": "Nuevo terminal en {node}"
   },
   "scriptTerminal": {
     "processing": "Tratamiento...",

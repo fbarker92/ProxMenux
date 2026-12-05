@@ -104,6 +104,7 @@ _READING = {
     "/api/proxmenux/snippets-storage": "admin",
     "/api/catalog/cs-defaults": "admin",
     "/api/terminal/search-command": "terminal",
+    "/api/terminal/nodes": "terminal",
     "/api/host-update-jobs": "update",
     "/api/host-update-jobs/<run_id>/result": "update",
     "/api/lxc-update-jobs": "update",

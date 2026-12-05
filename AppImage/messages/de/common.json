@@ -6483,7 +6483,11 @@
       "Eine Protokolldatei in Echtzeit verfolgen",
       "Befehlsverlauf anzeigen",
       "Terminalbildschirm löschen"
-    ]
+    ],
+    "nodeForNew": "Knoten für neue Terminals",
+    "thisNode": "{node} (dieser Knoten)",
+    "nodeOffline": "{node} (offline)",
+    "newOnNode": "Neues Terminal auf {node}"
   },
   "scriptTerminal": {
     "processing": "Verarbeitung...",

@@ -11,6 +11,7 @@ const EMPTY = "__empty__"
 export interface Option {
   value: string | number
   label: React.ReactNode
+  disabled?: boolean
 }
 
 const toItem = (value: string | number) => (value === "" ? EMPTY : String(value))
@@ -30,7 +31,7 @@ export function OptionSelect({ value, onChange, options, className, ariaLabel, d
       </SelectTrigger>
       <SelectContent>
         {options.map(option => (
-          <SelectItem key={toItem(option.value)} value={toItem(option.value)}>{option.label}</SelectItem>
+          <SelectItem key={toItem(option.value)} value={toItem(option.value)} disabled={option.disabled}>{option.label}</SelectItem>
         ))}
       </SelectContent>
     </Select>

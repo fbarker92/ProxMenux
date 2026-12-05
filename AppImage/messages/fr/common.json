@@ -6483,7 +6483,11 @@
       "Suivre un fichier journal en temps réel",
       "Afficher l'historique des commandes",
       "Effacer l'écran du terminal"
-    ]
+    ],
+    "nodeForNew": "Nœud des nouveaux terminaux",
+    "thisNode": "{node} (ce nœud)",
+    "nodeOffline": "{node} (hors ligne)",
+    "newOnNode": "Nouveau terminal sur {node}"
   },
   "scriptTerminal": {
     "processing": "Traitement…",

@@ -36,15 +36,25 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import type { CheatSheetResult } from "@/lib/cheat-sheet-result" // Declare CheatSheetResult here
 import { useT } from "@/lib/i18n/provider"
+import useSWR from "swr"
+import { OptionSelect } from "@/components/option-select"
 
 type TerminalPanelProps = {
   websocketUrl?: string
   onClose?: () => void
 }
 
+// The cluster nodes a terminal can be opened on; empty on a single host.
+type TerminalNodes = {
+  local: string | null
+  nodes: Array<{ name: string; online: boolean; local: boolean }>
+}
+
 interface TerminalInstance {
   id: string
   title: string
+  // Another cluster node the shell runs on; null for this one.
+  node: string | null
   term: any
   ws: WebSocket | null
   isConnected: boolean
@@ -67,6 +77,11 @@ function getWebSocketUrl(): string {
   } else {
     return `${wsProtocol}//${hostname}:${API_PORT}/ws/terminal`
   }
+}
+
+function withNode(url: string, node: string | null): string {
+  if (!node) return url
+  return `${url}${url.includes("?") ? "&" : "?"}node=${encodeURIComponent(node)}`
 }
 
 function getApiUrl(endpoint?: string): string {
@@ -131,6 +146,22 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
   const [isSearching, setIsSearching] = useState(false)
   const [searchResults, setSearchResults] = useState<CheatSheetResult[]>([])
   const [useOnline, setUseOnline] = useState(true)
+
+  const { data: clusterNodes } = useSWR<TerminalNodes>(
+    "/api/terminal/nodes",
+    (url: string) => fetchApi<TerminalNodes>(url),
+    { revalidateOnFocus: false, refreshInterval: 30000 },
+  )
+  const nodeChoices = clusterNodes?.nodes ?? []
+  const localNode = clusterNodes?.local ?? null
+  // Where the next terminal opens: "" is this node.
+  const [targetNode, setTargetNode] = useState("")
+  const targetOffline = targetNode !== "" && !nodeChoices.some((n) => n.name === targetNode && n.online)
+  useEffect(() => {
+    if (targetOffline && clusterNodes) setTargetNode("")
+  }, [targetOffline, clusterNodes])
+  const nodeLabel = (terminal: TerminalInstance) =>
+    nodeChoices.length > 0 ? (terminal.node ?? localNode) : null
 
   const containerRefs = useRef<{ [key: string]: HTMLDivElement | null }>({})
   // Per-terminal reconnect attempt count + last-fired timestamp for the
@@ -314,7 +345,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     // Show reconnecting message
     terminal.term.writeln(`\r\n\x1b[33m[INFO] ${t("terminal.reconnecting")}\x1b[0m`)
 
-    const wsUrl = websocketUrl || getWebSocketUrl()
+    const wsUrl = withNode(websocketUrl || getWebSocketUrl(), terminal.node)
     // Append the single-use auth ticket so the backend handshake can validate.
     const ws = new WebSocket(await getTicketedWsUrl(wsUrl))
     
@@ -396,6 +427,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
       {
         id: newId,
         title: t("terminal.terminalTitle", { number: prev.length + 1 }),
+        node: targetNode || null,
         term: null,
         ws: null,
         isConnected: false,
@@ -557,7 +589,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
 
     fitAddon.fit()
 
-    const wsUrl = websocketUrl || getWebSocketUrl()
+    const wsUrl = withNode(websocketUrl || getWebSocketUrl(), terminal.node)
 
     // Connection with timeout for VPN/mobile (15 seconds)
     const connectionTimeout = 15000
@@ -828,7 +860,9 @@ const handleClose = () => {
             className={`w-2 h-2 rounded-full ${activeTerminal?.isConnected ? "bg-green-500" : "bg-red-500"}`}
             title={activeTerminal?.isConnected ? t("terminal.connected") : t("terminal.disconnected")}
           ></div>
-          <span className="text-xs text-zinc-500">{t("terminal.terminalCount", { count: terminals.length })}</span>
+          <span className={`text-xs text-zinc-500 ${nodeChoices.length > 0 ? "hidden sm:inline" : ""}`}>
+            {t("terminal.terminalCount", { count: terminals.length })}
+          </span>
         </div>
 
         <div className="flex gap-2">
@@ -854,9 +888,27 @@ const handleClose = () => {
               </Button>
             </>
           )}
+          {nodeChoices.length > 0 && (
+            <OptionSelect
+              value={targetNode}
+              onChange={setTargetNode}
+              ariaLabel={t("terminal.nodeForNew")}
+              className="h-8 w-[104px] sm:w-[160px] text-xs bg-zinc-900 border-zinc-700"
+              options={nodeChoices.map((n) => ({
+                value: n.local ? "" : n.name,
+                label: n.local
+                  ? t("terminal.thisNode", { node: n.name })
+                  : n.online ? n.name : t("terminal.nodeOffline", { node: n.name }),
+                disabled: !n.online,
+              }))}
+            />
+          )}
           <Button
             onClick={addNewTerminal}
             variant="outline"
+            title={nodeChoices.length > 0
+              ? t("terminal.newOnNode", { node: targetNode || localNode || "" })
+              : undefined}
             size="sm"
             disabled={terminals.length >= 4}
             className="h-8 gap-2 bg-green-600/20 hover:bg-green-600/30 border-green-600/50 text-green-400 disabled:opacity-50"
@@ -927,6 +979,7 @@ const handleClose = () => {
               {terminals.map((terminal) => (
                 <TabsTrigger key={terminal.id} value={terminal.id} className="relative">
                   {terminal.title}
+                  {nodeLabel(terminal) && <span className="ml-1 text-zinc-500">· {nodeLabel(terminal)}</span>}
                   {terminals.length > 1 && (
                     <button
                       onClick={(e) => {
@@ -974,6 +1027,7 @@ const handleClose = () => {
                     }`}
                   >
                     {terminal.title}
+                    {nodeLabel(terminal) && <span className="ml-1 font-normal text-zinc-500">· {nodeLabel(terminal)}</span>}
                   </button>
                   {terminals.length > 1 && (
                     <button onClick={() => closeTerminal(terminal.id)} className="hover:bg-zinc-700 rounded p-0.5">

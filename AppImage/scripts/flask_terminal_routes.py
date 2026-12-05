@@ -21,6 +21,7 @@ import requests
 import json
 import tempfile
 import base64
+import ipaddress
 
 import permissions
 from jwt_middleware import require_admin_scope, require_auth
@@ -107,6 +108,78 @@ def _ws_auth_check(need):
     if mode not in ('password', 'proxmox'):
         return False
     return _consume_terminal_ticket(request.args.get('ticket', ''), need)
+
+
+# ─── Terminals on other cluster nodes ────────────────────────────────────
+#
+# Root on every node of a Proxmox VE cluster can log in to the others over
+# SSH with the cluster's keys; the node shell of the Proxmox web UI
+# (termproxy) does the same. The browser only names the node: it must be an
+# online member, and the address comes from the cluster, never the request.
+
+_NODE_NAME_RE = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9.-]{0,61}[A-Za-z0-9])?')
+LOCAL_SHELL = ('/bin/bash', '-li')
+
+
+class NodeShellError(Exception):
+    """A terminal asked for a node it cannot be opened on."""
+
+
+def _cluster_members():
+    """(local node, members) as the Cluster tab reads them."""
+    import flask_cluster_routes
+    status = flask_cluster_routes._status()
+    return flask_cluster_routes._local_node(status), status['members']
+
+
+def terminal_nodes():
+    """The nodes a terminal can be opened on. A single host, a PBS host or a
+    node whose membership cannot be read has none to offer but itself."""
+    try:
+        local, members = _cluster_members()
+    except Exception:
+        return {'local': None, 'nodes': []}
+    nodes = [{'name': m['name'], 'online': bool(m.get('online')) or m['name'] == local,
+              'local': m['name'] == local}
+             for m in members if isinstance(m.get('name'), str)]
+    if len(nodes) < 2:
+        return {'local': local, 'nodes': []}
+    return {'local': local, 'nodes': sorted(nodes, key=lambda n: n['name'])}
+
+
+def shell_command(node):
+    """What a terminal for `node` runs: a login shell here, or SSH to another
+    member of the cluster. Raises NodeShellError for any other node."""
+    if not node:
+        return list(LOCAL_SHELL)
+    if not isinstance(node, str) or not _NODE_NAME_RE.fullmatch(node):
+        raise NodeShellError('Invalid node name.')
+    try:
+        local, members = _cluster_members()
+    except Exception:
+        raise NodeShellError('The cluster membership cannot be read.')
+    if node == local:
+        return list(LOCAL_SHELL)
+    member = next((m for m in members if m.get('name') == node), None)
+    if member is None:
+        raise NodeShellError(f'{node} is not a member of this cluster.')
+    if not member.get('online'):
+        raise NodeShellError(f'{node} is offline.')
+    try:
+        address = str(ipaddress.ip_address(member.get('ip') or ''))
+    except ValueError:
+        raise NodeShellError(f'The cluster has no address for {node}.')
+    command = ['/usr/bin/ssh', '-e', 'none', '-t',
+               '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10',
+               '-o', f'HostKeyAlias={node}']
+    # PVE 8 keeps each node's host key apart; older releases share
+    # /etc/ssh/ssh_known_hosts, which ssh reads by default.
+    known_hosts = f'/etc/pve/nodes/{node}/ssh_known_hosts'
+    if os.path.isfile(known_hosts):
+        command += ['-o', f'UserKnownHostsFile={known_hosts}',
+                    '-o', 'GlobalKnownHostsFile=none']
+    return command + [f'root@{address}']
+
 
 terminal_bp = Blueprint('terminal', __name__)
 sock = Sock()
@@ -315,6 +388,13 @@ def issue_terminal_ticket_route():
         'ttl_seconds': _TICKET_TTL,
     })
 
+@terminal_bp.route('/api/terminal/nodes', methods=['GET'])
+@require_admin_scope
+def terminal_nodes_route():
+    """The cluster nodes a terminal can be opened on; empty on a single host."""
+    return jsonify(terminal_nodes())
+
+
 @terminal_bp.route('/api/terminal/search-command', methods=['GET'])
 @require_admin_scope
 def search_command():
@@ -428,6 +508,17 @@ def terminal_websocket(ws):
             pass
         return
 
+    # `?node=` opens the terminal on another member of the cluster.
+    try:
+        command = shell_command(request.args.get('node', ''))
+    except NodeShellError as e:
+        try:
+            ws.send(f"\r\n\x1b[31m[ERROR] {e}\x1b[0m\r\n")
+            ws.close()
+        except Exception:
+            pass
+        return
+
     # Create pseudo-terminal
     master_fd, slave_fd = pty.openpty()
 
@@ -455,7 +546,7 @@ def terminal_websocket(ws):
     _home = _term_env.get('HOME') or os.path.expanduser('~') or '/root'
 
     shell_process = subprocess.Popen(
-        ['/bin/bash', '-li'],
+        command,
         stdin=slave_fd,
         stdout=slave_fd,
         stderr=slave_fd,
@@ -463,7 +554,7 @@ def terminal_websocket(ws):
         cwd=_home,
         env=_term_env,
     )
-    
+
     session_id = id(ws)
     active_sessions[session_id] = {
         'process': shell_process,

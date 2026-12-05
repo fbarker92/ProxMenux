@@ -6860,6 +6860,10 @@
     "connectionTimeout": "Connection timed out. Check your network and try again.",
     "vpnTip": "If you use a VPN, make sure the connection is stable.",
     "websocketError": "WebSocket connection error",
+    "nodeForNew": "Node for new terminals",
+    "thisNode": "{node} (this node)",
+    "nodeOffline": "{node} (offline)",
+    "newOnNode": "New terminal on {node}",
     "commandDescriptions": [
       "List all Proxmox nodes",
       "List VMs on a node",

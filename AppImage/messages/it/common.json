@@ -6483,7 +6483,11 @@
       "Segui un file di log in tempo reale",
       "Mostra cronologia comandi",
       "Pulisci lo schermo del terminale"
-    ]
+    ],
+    "nodeForNew": "Nodo per i nuovi terminali",
+    "thisNode": "{node} (questo nodo)",
+    "nodeOffline": "{node} (offline)",
+    "newOnNode": "Nuovo terminale su {node}"
   },
   "scriptTerminal": {
     "processing": "Elaborazione...",

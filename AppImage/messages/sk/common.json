@@ -6634,7 +6634,11 @@
       "Sledovať log v reálnom čase",
       "Zobraziť históriu príkazov",
       "Vyčistiť obrazovku terminálu"
-    ]
+    ],
+    "nodeForNew": "Uzol pre nové terminály",
+    "thisNode": "{node} (tento uzol)",
+    "nodeOffline": "{node} (offline)",
+    "newOnNode": "Nový terminál na {node}"
   },
   "scriptTerminal": {
     "processing": "Spracúvam...",
