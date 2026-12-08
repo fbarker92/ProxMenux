@@ -113,6 +113,8 @@ _READING = {
     "/api/plain-lxc/v1/context": "admin",
     "/api/plain-lxc/v1/status": "admin",
     "/api/plain-lxc/v1/log": "admin",
+    "/api/vm-create/v1/context": "admin",
+    "/api/vm-create/v1/status/<op_id>": "admin",
     "/api/lxc-templates/v1/": "admin",
     "/api/lxc-templates/v1/jobs": "admin",
     "/api/vms/<int:vmid>/remove-preview": "admin",
@@ -214,6 +216,7 @@ _ACTION = {
     "/api/catalog/cs-defaults": "admin",
     "/api/system/power/": "admin",
     "/api/plain-lxc/v1/": "admin",
+    "/api/vm-create/v1/": "admin",
     "/api/lxc-templates/v1/": "admin",
     # Scripts and tools.
     "/api/scripts/": "execute",

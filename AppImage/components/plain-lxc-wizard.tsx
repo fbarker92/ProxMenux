@@ -26,7 +26,7 @@ const switchClass = "data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-
 // The Monitor's select. An empty choice, which the list itself cannot hold,
 // travels as NONE.
 const NONE = "__none__"
-function Choice({ value, onChange, options, placeholder, empty, label }: {
+export function Choice({ value, onChange, options, placeholder, empty, label }: {
   value: string
   onChange: (value: string) => void
   options: { value: string; label?: string }[]

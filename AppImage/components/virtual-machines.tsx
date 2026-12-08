@@ -26,6 +26,7 @@ import { VmConsoleModal } from "./vm-console"
 import { LxcRemoveDialog } from "./lxc-remove-dialog"
 import lxcFooterStyles from "./lxc-footer.module.css"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { VmCreate } from "./vm-create-wizard"
 import { LxcTemplatesPanel } from "./lxc-templates-panel"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { LxcUpdateJobs } from "./lxc-update-jobs"
@@ -3545,6 +3546,9 @@ export function VirtualMachines() {
                   </button>
                 ))}
               </div>}
+              {capabilities.admin && !isPbs && <VmCreate onCreated={() => void mutate()}
+                onOpenConsole={capabilities.terminal
+                  ? (vmid, name) => setVmConsoles((list) => openGuestWindow(list, vmid, name)) : undefined} />}
               {capabilities.admin && !isPbs && <PlainLxcCreate onCreated={() => void mutate()}
                 onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />}
             </div>

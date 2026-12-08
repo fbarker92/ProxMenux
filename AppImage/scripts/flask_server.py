@@ -113,6 +113,7 @@ from flask_oci_routes import oci_bp  # noqa: E402
 from flask_audit_routes import audit_bp  # noqa: E402
 from flask_vm_backup_routes import vm_backup_bp  # noqa: E402
 from flask_plain_lxc_routes import plain_lxc_bp  # noqa: E402
+from flask_vm_create_routes import vm_create_bp  # noqa: E402
 from flask_lxc_template_routes import lxc_templates_bp  # noqa: E402
 from flask_cs_defaults_routes import cs_defaults_bp  # noqa: E402
 from flask_cluster_routes import cluster_bp  # noqa: E402
@@ -229,6 +230,7 @@ app.register_blueprint(oci_bp)
 app.register_blueprint(audit_bp)
 app.register_blueprint(vm_backup_bp)
 app.register_blueprint(plain_lxc_bp)
+app.register_blueprint(vm_create_bp)
 app.register_blueprint(lxc_templates_bp)
 app.register_blueprint(cs_defaults_bp)
 app.register_blueprint(cluster_bp)
